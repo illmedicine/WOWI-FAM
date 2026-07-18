@@ -6,7 +6,7 @@ import { useState } from 'react';
 export default function FamilyInviteCard({ family }) {
   const [copied, setCopied] = useState(false);
 
-  if (!family?.fid) return null;
+  if (!family) return <div className="card"><p className="muted">Loading family invite...</p></div>;
 
   const inviteLink = `${window.location.origin}/join?fid=${family.fid}`;
   const inviteMessage =
