@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isFamilyMember(familyId) {
+      return isSignedIn() && request.auth.token.familyId == familyId;
+    }
+
+    // Family media (post photos/videos, event flyers). 25MB cap, images/video only.
+    match /families/{familyId}/media/{allPaths=**} {
+      allow read: if isFamilyMember(familyId);
+      allow write: if isFamilyMember(familyId) &&
+        request.resource.size < 25 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*|video/.*');
+    }
+
+    // User avatars — owner can write their own, any signed-in user can view
+    // (avatars appear across family boards/leaderboards).
+    match /users/{userId}/avatar/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+  }
+}
