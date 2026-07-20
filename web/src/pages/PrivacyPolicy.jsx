@@ -23,9 +23,9 @@ export default function PrivacyPolicy() {
       </section>
 
       <section>
-        <h2>2. The Matriarchal Governance Model</h2>
+        <h2>2. The Family Governance Model</h2>
         <p>
-          <strong>Unclaimed sovereign entities.</strong> When a family architect (a Matriarch) maps
+          <strong>Unclaimed sovereign entities.</strong> When a Head of Family maps
           an unclaimed node — an estimated age and a name — that data stays strictly localized to
           that one family tree. An unclaimed node cannot be searched globally until it is claimed.
         </p>
@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
           You sign in with Google; we store only what’s needed to build your family network —
           profile basics, the family you belong to, and what you choose to share (occupation,
           location, credentials, tree relationships). Public leaderboard sharing is{' '}
-          <strong>off by default</strong> and only ever surfaces aggregate percentages a Matriarch
+          <strong>off by default</strong> and only ever surfaces aggregate percentages a Head of Family
           opts into — never an individual’s private details.
         </p>
       </section>

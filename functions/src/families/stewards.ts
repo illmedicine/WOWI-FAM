@@ -5,10 +5,10 @@ import { assertCanEditTree, ensureUserDoc, requireAuth, reserveEditorInviteToken
 import { NEO4J_SECRETS, linkMemberToFamily, upsertPersonNode } from '../graph/neo4j';
 
 // A Steward is a member granted tree-building rights: they can add/edit/arrange
-// the family tree and invite more Stewards. The founding Matriarch keeps sole
+// the family tree and invite more Stewards. The Head of Family keeps sole
 // control of join approvals, settings, and revoking Stewards.
 
-// Matriarch or an existing Steward mints a one-tap invite link that grants
+// Head of Family or an existing Steward mints a one-tap invite link that grants
 // Steward rights to whoever accepts it.
 export const createEditorInvite = onCall(async (request) => {
   const uid = requireAuth(request);
@@ -96,7 +96,7 @@ export const grantTreeEditor = onCall(async (request) => {
   return { ok: true };
 });
 
-// Only the founding Matriarch can revoke Steward rights.
+// Only the Head of Family can revoke Steward rights.
 export const revokeTreeEditor = onCall(async (request) => {
   const uid = requireAuth(request);
   const familyId = String(request.data?.familyId ?? '');
@@ -106,8 +106,10 @@ export const revokeTreeEditor = onCall(async (request) => {
   }
   const famSnap = await db.doc(`families/${familyId}`).get();
   if (!famSnap.exists) throw new HttpsError('not-found', 'Family not found.');
-  if (famSnap.data()?.matriarchUid !== uid) {
-    throw new HttpsError('permission-denied', 'Only the founding Matriarch can revoke Stewards.');
+  const famData = famSnap.data()!;
+  const headUid = famData.headUid ?? famData.matriarchUid;
+  if (headUid !== uid) {
+    throw new HttpsError('permission-denied', 'Only the Head of Family can revoke Stewards.');
   }
   await db.doc(`families/${familyId}`).update({ editorUids: FieldValue.arrayRemove(targetUid) });
   const existing = (await auth.getUser(targetUid)).customClaims ?? {};

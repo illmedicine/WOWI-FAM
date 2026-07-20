@@ -9,13 +9,14 @@ import ClaimEntity from './pages/ClaimEntity';
 import AcceptEditorInvite from './pages/AcceptEditorInvite';
 import Chat from './pages/Chat';
 import Leaderboard from './pages/Leaderboard';
-import MatriarchAdmin from './pages/MatriarchAdmin';
+import FamilyAdmin from './pages/MatriarchAdmin';
 import Manifesto from './pages/Manifesto';
+import DataEthicsBoard from './pages/DataEthicsBoard';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import SampleGallery from './pages/SampleGallery';
 import Footer from './components/Footer';
 
-function Gate({ children, requireFamily, requireMatriarch }) {
+function Gate({ children, requireFamily, requireHead }) {
   const { user, profile, loading } = useAuth();
 
   if (loading) {
@@ -34,7 +35,7 @@ function Gate({ children, requireFamily, requireMatriarch }) {
   // sign-in bounce so Landing can forward it on to /join and pre-fill the FID.
   if (!user) return <Navigate to={`/${window.location.search}`} replace />;
   if (requireFamily && !profile?.familyId) return <Navigate to="/join" replace />;
-  if (requireMatriarch && profile?.role !== 'matriarch') return <Navigate to="/board" replace />;
+  if (requireHead && profile?.role !== 'head' && profile?.role !== 'matriarch') return <Navigate to="/board" replace />;
   return children;
 }
 
@@ -93,14 +94,15 @@ export default function App() {
           <Route
             path="/admin"
             element={
-              <Gate requireFamily requireMatriarch>
-                <MatriarchAdmin />
+              <Gate requireFamily requireHead>
+                <FamilyAdmin />
               </Gate>
             }
           />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/gallery" element={<SampleGallery />} />
           <Route path="/manifesto" element={<Manifesto />} />
+          <Route path="/ethics-board" element={<DataEthicsBoard />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

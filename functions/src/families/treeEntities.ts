@@ -3,9 +3,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../admin';
 import { assertCanEditTree, requireAuth, reserveClaimToken } from '../util';
 
-// Matriarch creates a family-tree "entity" — a placeholder person (first/last
+// Head of Family creates a family-tree "entity" — a placeholder person (first/last
 // name + rough age) that exists in the tree before that relative has an account.
-// Each entity gets an unguessable claim token so the Matriarch can send an invite
+// Each entity gets an unguessable claim token so the Head can send an invite
 // link; the relative later claims the slot (see claimTreeEntity.ts). Node creation
 // goes through this callable (rather than a direct Firestore write) so the token
 // and its global lookup entry are always created together and stay consistent.
@@ -15,7 +15,7 @@ export const createTreeEntity = onCall(async (request) => {
   const firstName = String(request.data?.firstName ?? '').trim();
   const lastName = String(request.data?.lastName ?? '').trim();
   const deceased = Boolean(request.data?.deceased);
-  const isMatriarchTrunk = Boolean(request.data?.isMatriarchTrunk);
+  const isTrunk = Boolean(request.data?.isTrunk);
   const x = Number(request.data?.x ?? 0);
   const y = Number(request.data?.y ?? 0);
 
@@ -43,7 +43,7 @@ export const createTreeEntity = onCall(async (request) => {
     lastName,
     ageEstimate,
     deceased,
-    isMatriarchTrunk,
+    isTrunk,
     isAncestralRoot,
     isSharedNode: false,  // set to true by claimTreeEntity when claimed cross-family
     claimedByUid: null,

@@ -22,9 +22,9 @@ export const createFamily = onCall({ secrets: NEO4J_SECRETS }, async (request) =
     ? String(request.data?.canonicalAncestorName ?? '').trim()
     : null;
 
-  // Root-only: the nominal living matriarch differs from the technical admin.
-  // delegateAdminUids holds uids (like DeMarkus) who can perform all admin
-  // operations on behalf of the living matriarch without holding that role.
+  // Root-only: the nominal living Matriarch (e.g. Airlene Young) differs from the
+  // technical admin. delegateAdminUids holds uids (like DeMarkus) who can perform
+  // all admin operations on behalf of the living Matriarch without holding that role.
   const rawDelegates: unknown = request.data?.delegateAdminUids;
   const delegateAdminUids: string[] =
     fidType === 'root' && Array.isArray(rawDelegates)
@@ -64,7 +64,7 @@ export const createFamily = onCall({ secrets: NEO4J_SECRETS }, async (request) =
     fid,
     fidType,
     canonicalAncestorName,
-    matriarchUid: uid,
+    headUid: uid,
     delegateAdminUids,
     editorUids: [],
     memberCount: 1,
@@ -94,7 +94,7 @@ export const createFamily = onCall({ secrets: NEO4J_SECRETS }, async (request) =
     createdAt: FieldValue.serverTimestamp(),
   });
 
-  const membership = { familyId, familyName: name, familyFid: fid, role: 'matriarch' as const };
+  const membership = { familyId, familyName: name, familyFid: fid, role: 'head' as const };
   const existingFamilyIds: string[] = userData?.familyId ? [userData.familyId] : [];
 
   if (fidType === 'root') {
@@ -116,21 +116,21 @@ export const createFamily = onCall({ secrets: NEO4J_SECRETS }, async (request) =
     // token-refresh picks up the new familyId/role immediately.
     await auth.setCustomUserClaims(uid, {
       familyId,
-      role: 'matriarch',
+      role: 'head',
       familyIds: [familyId],
     });
     await db.doc(`users/${uid}`).update({
       familyId,
       familyName: name,
       familyFid: fid,
-      role: 'matriarch',
+      role: 'head',
       pendingRequest: null,
       familyMemberships: FieldValue.arrayUnion(membership),
     });
   }
 
   await upsertFamilyNode(familyId, name, baseCity, baseState, baseCountry, fidType);
-  await linkMemberToFamily(uid, familyId, fidType === 'root' ? 'delegate' : 'matriarch');
+  await linkMemberToFamily(uid, familyId, fidType === 'root' ? 'delegate' : 'head');
 
   return { familyId, fid, fidType };
 });

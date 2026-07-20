@@ -9,7 +9,7 @@ import { NEO4J_SECRETS, linkFamilyBranchOf } from '../graph/neo4j';
 // "Cousin Sarah's family" visually traces back to "Ruth Haywood (Haywood Root FID)"
 // on the mega-tree globe without merging the two families.
 //
-// Who can call: the Matriarch or a Steward of the BRANCH family asserts that their
+// Who can call: the Head of Family or a Steward of the BRANCH family asserts that their
 // family connects to the root. The root family doesn't need to approve (the link is
 // directional — it's the branch claiming its origin, not the root adopting a branch).
 export const linkFamilyLineage = onCall({ secrets: NEO4J_SECRETS }, async (request) => {

@@ -128,7 +128,7 @@ export default function Leaderboard() {
               <h3 style={{ marginTop: 0 }}>Family credential leaders</h3>
               <p className="muted">
                 Licenses, degrees, and certifications claimed by members and aggregated per
-                family — shown only for families whose Matriarch opted in. License claims link to
+                family — shown only for families whose Head of Family opted in. License claims link to
                 official public registries where anyone can verify them.
               </p>
               <ul className="leaderboard-list">
@@ -149,7 +149,7 @@ export default function Leaderboard() {
             <div className="card">
               <h3 style={{ marginTop: 0 }}>Family occupation leaders</h3>
               <p className="muted">
-                Only families whose Matriarch opted in are shown here — a public percentage per
+                Only families whose Head of Family opted in are shown here — a public percentage per
                 category, never an individual member's identity.
               </p>
               <ul className="leaderboard-list">
@@ -309,7 +309,7 @@ function FamilyExplorer() {
         <p className="muted">
           <strong>{seedCount}</strong> unclaimed historical family records available — sourced from
           the U.S. Census Bureau's most common surnames (2010). Search any of them below, or claim
-          one as Matriarch to make it real.
+          one as Head of Family to make it real.
         </p>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>

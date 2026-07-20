@@ -22,7 +22,7 @@ export default function FamilyOnboarding() {
         <h2>Request pending</h2>
         <p>
           Your request to join <strong>{profile.pendingRequest.familyName}</strong> is waiting on
-          Matriarch approval. You'll get access to the family board as soon as it's approved.
+          Head of Family approval. You'll get access to the family board as soon as it's approved.
         </p>
       </div>
     );
@@ -134,7 +134,7 @@ function SearchPanel({ setBusy, setError, busy }) {
                   <div className="muted">
                     {f.baseCity}{f.baseState ? `, ${f.baseState}` : ''}, {f.baseCountry}
                     {unclaimed
-                      ? ' · from U.S. Census Bureau surname data — no Matriarch yet'
+                      ? ' · from U.S. Census Bureau surname data — no Head of Family yet'
                       : ` · ${f.memberCount ?? 0} members`}
                   </div>
                 </div>
@@ -143,7 +143,7 @@ function SearchPanel({ setBusy, setError, busy }) {
                   disabled={joiningId === f.id}
                   onClick={() => (unclaimed ? claim(f.id) : join(f.id))}
                 >
-                  {unclaimed ? 'Claim as Matriarch' : 'Request to join'}
+                  {unclaimed ? 'Claim as Head of Family' : 'Request to join'}
                 </button>
               </div>
             );
@@ -184,7 +184,7 @@ function FidPanel({ setBusy, setError, busy, initialFid = '' }) {
           />
         </div>
         <div className="field">
-          <label>Message to the Matriarch (optional)</label>
+          <label>Message to the Head of Family (optional)</label>
           <textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />
         </div>
         <button className="btn btn-primary" type="submit" disabled={busy}>
@@ -259,12 +259,12 @@ function CreatePanel({ setBusy, setError, busy }) {
         <p className="muted" style={{ marginTop: 0 }}>
           A <strong>lineage root</strong> anchors your entire extended family to a known deceased
           ancestor. Branch families (cousins, descendants) can later trace their origin back to this
-          root on the globe. You'll manage this tree as a Delegated Guardian — the living matriarch
-          holds the nominal role.
+          root on the globe. You'll manage this tree as a Delegated Guardian — the living Matriarch
+          (e.g. your eldest living elder) holds the nominal role.
         </p>
       ) : (
         <p className="muted" style={{ marginTop: 0 }}>
-          You'll become the Matriarch admin for this family and get a unique FID code to invite
+          You'll become the Head of Family and get a unique FID code to invite
           relatives.
         </p>
       )}

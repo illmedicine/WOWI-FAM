@@ -34,9 +34,9 @@ export const getTreeClaimPreview = onCall(async (request) => {
   };
 });
 
-// The relative signs in with Google, then claims the entity the Matriarch created
-// for them. Being sent the link by name IS the authorization, so this grants
-// family membership directly — no separate Matriarch approval step. The token is
+// The relative signs in with Google, then claims the entity the Head of Family
+// created for them. Being sent the link by name IS the authorization, so this
+// grants family membership directly — no separate approval step. The token is
 // single-use: it's consumed on success.
 //
 // Multi-family support: a person may claim nodes in more than one family tree

@@ -27,7 +27,7 @@ export default function SampleGallery() {
         first: m.first,
         last: m.last,
         deceased: !!m.deceased,
-        isMatriarchTrunk: !!m.trunk,
+        isTrunk: !!m.trunk,
         claimedByUid: 'documented',
       })),
     [selected]

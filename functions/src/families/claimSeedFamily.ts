@@ -6,7 +6,7 @@ import { NEO4J_SECRETS, upsertFamilyNode, linkMemberToFamily } from '../graph/ne
 
 // Converts an unclaimed seed record (built from public-domain Census/SSA data —
 // see functions/scripts/seed-census-families.js) into a real, managed family.
-// The claimant becomes the founding Matriarch, same as createFamily, except the
+// The claimant becomes the Head of Family, same as createFamily, except the
 // family document already exists and just needed an owner.
 export const claimSeedFamily = onCall({ secrets: NEO4J_SECRETS }, async (request) => {
   const uid = requireAuth(request);
@@ -29,7 +29,7 @@ export const claimSeedFamily = onCall({ secrets: NEO4J_SECRETS }, async (request
   const fid = await reserveFid(familyId);
 
   await familyRef.update({
-    matriarchUid: uid,
+    headUid: uid,
     memberCount: 1,
     countries: [familyData.baseCountry],
     claimStatus: 'claimed',
@@ -44,11 +44,11 @@ export const claimSeedFamily = onCall({ secrets: NEO4J_SECRETS }, async (request
   });
 
   // Claims land before the Firestore profile update — see createFamily.ts for why.
-  await auth.setCustomUserClaims(uid, { familyId, role: 'matriarch' });
+  await auth.setCustomUserClaims(uid, { familyId, role: 'head' });
 
   await db.doc(`users/${uid}`).update({
     familyId,
-    role: 'matriarch',
+    role: 'head',
     pendingRequest: null,
   });
 
@@ -59,7 +59,7 @@ export const claimSeedFamily = onCall({ secrets: NEO4J_SECRETS }, async (request
     familyData.baseState,
     familyData.baseCountry
   );
-  await linkMemberToFamily(uid, familyId, 'matriarch');
+  await linkMemberToFamily(uid, familyId, 'head');
 
   return { familyId, fid };
 });

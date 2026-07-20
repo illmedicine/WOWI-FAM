@@ -21,7 +21,7 @@ export default function Header() {
         {user && profile?.familyId && navLink('/board', 'Family Board')}
         {user && profile?.familyId && navLink('/tree', 'Family Tree')}
         {user && profile?.familyId && navLink('/chat', 'Chat')}
-        {user && profile?.role === 'matriarch' && navLink('/admin', 'Admin')}
+        {user && (profile?.role === 'head' || profile?.role === 'matriarch') && navLink('/admin', 'Admin')}
         {navLink('/gallery', 'Famous Trees')}
         {navLink('/leaderboard', 'Global Leaderboard')}
       </nav>

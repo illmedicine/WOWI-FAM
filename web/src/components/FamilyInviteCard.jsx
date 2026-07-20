@@ -52,7 +52,7 @@ export default function FamilyInviteCard({ family }) {
       </p>
       <p className="muted">
         Share the link or code with relatives — they'll sign in with Google and request to join,
-        and the Matriarch approves each one.
+        and the Head of Family approves each one.
       </p>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <input

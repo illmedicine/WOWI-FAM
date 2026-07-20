@@ -11,7 +11,7 @@ import {
 } from '../lib/api';
 import FamilyInviteCard from '../components/FamilyInviteCard';
 
-export default function MatriarchAdmin() {
+export default function FamilyAdmin() {
   const { profile } = useAuth();
   const familyId = profile.familyId;
   const [requests, setRequests] = useState([]);
@@ -73,7 +73,7 @@ export default function MatriarchAdmin() {
 
   return (
     <div>
-      <h1>Matriarch Admin</h1>
+      <h1>Family Admin</h1>
       <p className="muted">
         Review requests to join your family. Use your own judgement alongside the verification
         status shown below.
@@ -181,7 +181,7 @@ function DelegateGuardiansCard({ family }) {
         <>
           <p className="muted">
             These members manage this tree on behalf of the living matriarch and have full admin
-            rights without holding the Matriarch role.
+            rights without holding the Head of Family role.
           </p>
           <ul className="leaderboard-list">
             {delegates.map((uid) => (
@@ -197,7 +197,7 @@ function DelegateGuardiansCard({ family }) {
 }
 
 // Lets a branch family link its origin back to a node in a root-FID tree.
-// The Matriarch searches for the root family by FID, then picks the origin node.
+// The Head of Family searches for the root family by FID, then picks the origin node.
 function LineageOriginCard({ familyId, family, onError }) {
   const [chain, setChain] = useState(null);
   const [rootFid, setRootFid] = useState('');

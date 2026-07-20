@@ -34,7 +34,7 @@ function buildGraph(tree) {
       lastName: m.last ?? '',
       ageEstimate: null,
       deceased: !!m.deceased,
-      isMatriarchTrunk: !!m.trunk,
+      isTrunk: !!m.trunk,
       claimedByUid: 'documented',
       photoURL: null,
       editable: false,
@@ -120,7 +120,7 @@ function Canvas({ tree }) {
         id: m.id,
         deceased: !!m.deceased,
         claimedByUid: 'documented',
-        isMatriarchTrunk: !!m.trunk,
+        isTrunk: !!m.trunk,
       })),
     [tree]
   );

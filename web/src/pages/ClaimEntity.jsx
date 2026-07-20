@@ -78,7 +78,7 @@ export default function ClaimEntity() {
       <div style={{ fontSize: 46 }}>🌳</div>
       <h2 style={{ marginBottom: 4 }}>You’re invited to the {preview.familyName} family</h2>
       <p className="muted" style={{ marginTop: 0 }}>
-        Your Matriarch added a spot for <strong>{fullName || 'you'}</strong> on the family tree.
+        Your Head of Family added a spot for <strong>{fullName || 'you'}</strong> on the family tree.
       </p>
 
       {preview.alreadyClaimed ? (

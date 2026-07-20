@@ -41,39 +41,39 @@ function initials(firstName, lastName) {
   return `${(firstName || '?').charAt(0)}${(lastName || '').charAt(0)}`.toUpperCase();
 }
 
-// A single person in the tree. Styling keys off role: the Matriarch is the trunk,
+// A single person in the tree. Styling keys off role: the Head of Family is the trunk,
 // deceased elders are the roots, everyone else is a branch/leaf. Claimed slots
 // (a real signed-in relative) look "alive" and show their photo; unclaimed ones
-// are dashed and carry a copy-invite action for the Matriarch.
+// are dashed and carry a copy-invite action for the Head of Family.
 //
 // isAncestralRoot — canonical deceased ancestor anchoring a root FID (e.g. Ruth Haywood).
 // isSharedNode    — this person exists in multiple family trees (blended family).
 export function PersonNode({ data }) {
   const {
     firstName, lastName, ageEstimate, deceased,
-    isMatriarchTrunk, isAncestralRoot, isSharedNode,
+    isTrunk, isAncestralRoot, isSharedNode,
     claimedByUid, photoURL,
   } = data;
   const claimed = claimedByUid != null;
 
   const classes = ['tree-node'];
   if (isAncestralRoot) classes.push('tree-node-ancestral-root');
-  else if (isMatriarchTrunk) classes.push('tree-node-trunk');
+  else if (isTrunk) classes.push('tree-node-trunk');
   else if (deceased) classes.push('tree-node-root');
   else classes.push('tree-node-branch');
   classes.push(claimed ? 'tree-node-claimed' : 'tree-node-unclaimed');
 
   const roleLabel = isAncestralRoot
     ? 'Lineage Root'
-    : isMatriarchTrunk
-      ? 'Matriarch'
+    : isTrunk
+      ? 'Head of Family'
       : deceased
         ? 'Elder'
         : claimed
           ? 'Member'
           : 'Invited';
 
-  const avatarIcon = isAncestralRoot ? '👑' : isMatriarchTrunk ? '🌳' : deceased ? '🕊️' : null;
+  const avatarIcon = isAncestralRoot ? '👑' : isTrunk ? '🌳' : deceased ? '🕊️' : null;
 
   return (
     <div className={classes.join(' ')}>
@@ -203,11 +203,9 @@ function TreeCanvas() {
   const [family, setFamily] = useState(null);
   const [members, setMembers] = useState([]);
 
-  const isOwner = profile.role === 'matriarch';
-  // Edit rights = founding Matriarch, a Delegated Guardian, or a granted Steward.
-  // delegateAdminUids are technical admins (e.g. DeMarkus for the Haywood Root FID)
-  // who manage on behalf of the nominal living matriarch.
-  const isMatriarch =
+  const isOwner = profile.role === 'head' || profile.role === 'matriarch';
+  // Edit rights = Head of Family, a Delegated Guardian, or a granted Steward.
+  const isHead =
     isOwner ||
     (family?.editorUids ?? []).includes(user?.uid) ||
     (family?.delegateAdminUids ?? []).includes(user?.uid);
@@ -353,18 +351,18 @@ function TreeCanvas() {
             lastName: data.lastName ?? '',
             ageEstimate: data.ageEstimate ?? null,
             deceased: !!data.deceased,
-            isMatriarchTrunk: !!data.isMatriarchTrunk,
+            isTrunk: !!data.isTrunk,
             isAncestralRoot: !!data.isAncestralRoot,
             isSharedNode: !!data.isSharedNode,
             claimedByUid: data.claimedByUid ?? null,
             photoURL: data.claimedByUid ? memberMapRef.current.get(data.claimedByUid) ?? null : null,
-            editable: isMatriarch,
+            editable: isHead,
             onCopyInvite: copyInvite,
             onShareInvite: shareEntityInvite,
             onDelete: removeNode,
           },
-          draggable: isMatriarch,
-          connectable: isMatriarch,
+          draggable: isHead,
+          connectable: isHead,
         };
       });
       tokensRef.current = tokens;
@@ -388,11 +386,11 @@ function TreeCanvas() {
       unsubNodes();
       unsubEdges();
     };
-  }, [familyId, isMatriarch, copyInvite, shareEntityInvite, removeNode, setNodes, setEdges]);
+  }, [familyId, isHead, copyInvite, shareEntityInvite, removeNode, setNodes, setEdges]);
 
   const onNodeDragStop = useCallback(
     async (_e, node) => {
-      if (!isMatriarch) return;
+      if (!isHead) return;
       try {
         await updateDoc(doc(db, 'families', familyId, 'tree', node.id), {
           x: Math.round(node.position.x),
@@ -402,12 +400,12 @@ function TreeCanvas() {
         setBanner(err.message);
       }
     },
-    [familyId, isMatriarch]
+    [familyId, isHead]
   );
 
   const onConnect = useCallback(
     async (conn) => {
-      if (!isMatriarch || !conn.source || !conn.target || conn.source === conn.target) return;
+      if (!isHead || !conn.source || !conn.target || conn.source === conn.target) return;
       if (edges.some((e) => e.source === conn.source && e.target === conn.target)) return;
       try {
         await addDoc(collection(db, 'families', familyId, 'treeEdges'), {
@@ -418,21 +416,21 @@ function TreeCanvas() {
         setBanner(err.message);
       }
     },
-    [familyId, isMatriarch, edges]
+    [familyId, isHead, edges]
   );
 
   const onEdgesDelete = useCallback(
     async (deleted) => {
-      if (!isMatriarch) return;
+      if (!isHead) return;
       await Promise.all(
         deleted.map((e) => deleteDoc(doc(db, 'families', familyId, 'treeEdges', e.id)).catch(() => {}))
       );
     },
-    [familyId, isMatriarch]
+    [familyId, isHead]
   );
 
   const autoArrange = useCallback(async () => {
-    if (!isMatriarch || nodes.length === 0) return;
+    if (!isHead || nodes.length === 0) return;
     setArranging(true);
     try {
       const pos = computeLayout(nodes, edges);
@@ -450,7 +448,7 @@ function TreeCanvas() {
     } finally {
       setArranging(false);
     }
-  }, [isMatriarch, nodes, edges, familyId, fitView]);
+  }, [isHead, nodes, edges, familyId, fitView]);
 
   const nodeTypes = useMemo(() => ({ person: PersonNode }), []);
   const edgeTypes = useMemo(() => ({ branch: BranchEdge }), []);
@@ -480,9 +478,9 @@ function TreeCanvas() {
         <div>
           <h1 style={{ margin: 0 }}>Family Tree</h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            {isMatriarch
+            {isHead
               ? "Drag people to arrange them, or hit Auto-arrange. Drag from a parent's bottom dot to a child's top dot to connect them."
-              : "Your family's tree, arranged by your Matriarch. Scroll to zoom, drag the canvas to pan."}
+              : "Your family's tree, arranged by your Head of Family. Scroll to zoom, drag the canvas to pan."}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -492,7 +490,7 @@ function TreeCanvas() {
           <button className="btn btn-fb" onClick={shareTreeToFacebook} disabled={nodes.length === 0}>
             Share to Facebook
           </button>
-          {isMatriarch && (
+          {isHead && (
             <>
               <button
                 className="btn btn-ghost"
@@ -529,7 +527,7 @@ function TreeCanvas() {
         family={family}
         members={members}
         isOwner={isOwner}
-        canEdit={isMatriarch}
+        canEdit={isHead}
         onBanner={setBanner}
       />
 
@@ -539,7 +537,7 @@ function TreeCanvas() {
             id: n.id,
             deceased: n.data.deceased,
             claimedByUid: n.data.claimedByUid,
-            isMatriarchTrunk: n.data.isMatriarchTrunk,
+            isTrunk: n.data.isTrunk,
           }))}
           links={edges}
         />
@@ -548,9 +546,9 @@ function TreeCanvas() {
       {nodes.length === 0 ? (
         <div className="card" style={{ textAlign: 'center' }}>
           <p className="muted">
-            {isMatriarch
+            {isHead
               ? 'Your tree is empty. Click "Add person" to plant the first family member — start with yourself as the trunk, then add elders as roots and relatives as branches.'
-              : "Your Matriarch hasn't started the family tree yet."}
+              : "Your Head of Family hasn't started the family tree yet."}
           </p>
         </div>
       ) : (
@@ -566,9 +564,9 @@ function TreeCanvas() {
             onEdgesDelete={onEdgesDelete}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
-            nodesDraggable={isMatriarch}
-            nodesConnectable={isMatriarch}
-            elementsSelectable={isMatriarch}
+            nodesDraggable={isHead}
+            nodesConnectable={isHead}
+            elementsSelectable={isHead}
             fitView
             minZoom={0.2}
             proOptions={{ hideAttribution: true }}
@@ -583,7 +581,7 @@ function TreeCanvas() {
   );
 }
 
-// Delegated tree-editing: the Matriarch (or an existing Steward) invites trusted
+// Delegated tree-editing: the Head of Family (or an existing Steward) invites trusted
 // relatives to co-build the tree, and can see who currently holds those rights.
 function StewardsPanel({ familyId, family, members, isOwner, canEdit, onBanner }) {
   const [link, setLink] = useState('');
@@ -627,7 +625,7 @@ function StewardsPanel({ familyId, family, members, isOwner, canEdit, onBanner }
       <h3 style={{ marginTop: 0 }}>🛠️ Co-builders (Stewards)</h3>
       <p className="muted">
         Grant a trusted relative building rights so they can add and arrange the tree — and invite
-        more co-builders themselves. You stay the founding Matriarch; only you can revoke.
+        more co-builders themselves. You stay the Head of Family; only you can revoke.
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button className="btn btn-primary" onClick={generate} disabled={busy}>
@@ -660,7 +658,7 @@ function AddPersonForm({ familyId, family, onClose, onError }) {
   const [lastName, setLastName] = useState('');
   const [ageEstimate, setAgeEstimate] = useState('');
   const [deceased, setDeceased] = useState(false);
-  const [isMatriarchTrunk, setIsMatriarchTrunk] = useState(false);
+  const [isTrunk, setIsTrunk] = useState(false);
   const [isAncestralRoot, setIsAncestralRoot] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -677,7 +675,7 @@ function AddPersonForm({ familyId, family, onClose, onError }) {
         lastName: lastName.trim(),
         ageEstimate: ageEstimate === '' ? null : Number(ageEstimate),
         deceased,
-        isMatriarchTrunk,
+        isTrunk,
         isAncestralRoot,
         x: 120 + Math.round(Math.random() * 320),
         y: 120 + Math.round(Math.random() * 240),
@@ -729,10 +727,10 @@ function AddPersonForm({ familyId, family, onClose, onError }) {
             <input
               type="checkbox"
               style={{ width: 'auto' }}
-              checked={isMatriarchTrunk}
-              onChange={(e) => setIsMatriarchTrunk(e.target.checked)}
+              checked={isTrunk}
+              onChange={(e) => setIsTrunk(e.target.checked)}
             />
-            This is the trunk (Matriarch)
+            This is the trunk (Head of Family)
           </label>
           {isRootFid && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>

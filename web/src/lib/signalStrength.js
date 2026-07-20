@@ -25,7 +25,7 @@ export function tierFor(score) {
 
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 
-// people: [{ id, deceased, claimedByUid, isMatriarchTrunk }]
+// people: [{ id, deceased, claimedByUid, isTrunk }]
 // links:  [{ source, target }]
 export function computeSignalStrength(people, links) {
   const total = people.length;

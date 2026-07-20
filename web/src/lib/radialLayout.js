@@ -1,4 +1,4 @@
-// Radial "Tree of Life" layout: the Matriarch is the trunk at the centre, her
+// Radial "Tree of Life" layout: the Head of Family is the trunk at the centre, their
 // descendants fan UPWARD/outward as branches and leaves, and her ancestors
 // (roots — typically the deceased elders) fan DOWNWARD. Pure geometry so it can
 // render as static, organic SVG.
@@ -89,8 +89,8 @@ export function computeRadialLayout(people, links) {
 
   const { children, parents } = buildAdjacency(people, links);
 
-  // Trunk = the Matriarch, else whoever has the most descendants, else the first.
-  let trunkId = people.find((p) => p.isMatriarchTrunk)?.id;
+  // Trunk = the Head of Family, else whoever has the most descendants, else the first.
+  let trunkId = people.find((p) => p.isTrunk)?.id;
   if (!trunkId) {
     trunkId = [...people]
       .map((p) => [p.id, countDescendants(p.id, children)])

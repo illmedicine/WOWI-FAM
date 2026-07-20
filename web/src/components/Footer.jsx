@@ -7,6 +7,8 @@ export default function Footer() {
       <nav className="footer-links">
         <Link to="/manifesto">Manifesto</Link>
         <span aria-hidden="true">·</span>
+        <Link to="/ethics-board">Data Ethics &amp; Board</Link>
+        <span aria-hidden="true">·</span>
         <Link to="/privacy">Privacy &amp; Trust</Link>
         <span aria-hidden="true">·</span>
         <Link to="/gallery">Famous Trees</Link>

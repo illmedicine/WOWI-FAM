@@ -9,7 +9,7 @@ export interface FamilyMembership {
   familyId: string;
   familyName: string | null;
   familyFid: string | null;
-  role: 'matriarch' | 'member';
+  role: 'head' | 'member';
   joinedAt: FirebaseFirestore.FieldValue;
 }
 
@@ -72,25 +72,24 @@ export async function reserveClaimToken(familyId: string, nodeId: string): Promi
   throw new HttpsError('resource-exhausted', 'Could not generate a claim token, please retry.');
 }
 
-// Shared Matriarch gate: the nominal Matriarch OR any delegated admin may act.
-// Delegates are stored in families/{id}.delegateAdminUids and are granted by the
-// Matriarch to allow technical stewards (like DeMarkus managing his aunt's root tree)
-// to perform admin operations without holding the matriarch role themselves.
-export async function assertMatriarch(
+// Head-of-family gate: the Head (family creator/admin) OR any delegated admin may act.
+// Reads headUid first, falls back to matriarchUid for docs created before the rename.
+export async function assertFamilyHead(
   uid: string,
   familyId: string
 ): Promise<FirebaseFirestore.DocumentData> {
   const familySnap = await db.doc(`families/${familyId}`).get();
   if (!familySnap.exists) throw new HttpsError('not-found', 'Family not found.');
   const data = familySnap.data()!;
+  const headUid = data.headUid ?? data.matriarchUid;
   const delegates: string[] = Array.isArray(data.delegateAdminUids) ? data.delegateAdminUids : [];
-  if (data.matriarchUid !== uid && !delegates.includes(uid)) {
-    throw new HttpsError('permission-denied', 'Only the Matriarch admin or a Delegated Guardian can do that.');
+  if (headUid !== uid && !delegates.includes(uid)) {
+    throw new HttpsError('permission-denied', 'Only the Head of Family or a Delegated Guardian can do that.');
   }
   return data;
 }
 
-// Tree-building gate: the founding Matriarch, any delegated admin, OR any granted
+// Tree-building gate: the Head of Family, any delegated admin, OR any granted
 // Steward (families/{id}.editorUids) may build the family tree.
 export async function assertCanEditTree(
   uid: string,
@@ -99,10 +98,11 @@ export async function assertCanEditTree(
   const familySnap = await db.doc(`families/${familyId}`).get();
   if (!familySnap.exists) throw new HttpsError('not-found', 'Family not found.');
   const data = familySnap.data()!;
+  const headUid = data.headUid ?? data.matriarchUid;
   const editors: string[] = Array.isArray(data.editorUids) ? data.editorUids : [];
   const delegates: string[] = Array.isArray(data.delegateAdminUids) ? data.delegateAdminUids : [];
-  if (data.matriarchUid !== uid && !editors.includes(uid) && !delegates.includes(uid)) {
-    throw new HttpsError('permission-denied', 'Only the Matriarch, a Delegated Guardian, or a Steward can build this tree.');
+  if (headUid !== uid && !editors.includes(uid) && !delegates.includes(uid)) {
+    throw new HttpsError('permission-denied', 'Only the Head of Family, a Delegated Guardian, or a Steward can build this tree.');
   }
   return data;
 }

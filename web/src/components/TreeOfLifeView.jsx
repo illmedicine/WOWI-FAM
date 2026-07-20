@@ -75,7 +75,7 @@ export default function TreeOfLifeView({ people, links }) {
       <TreeBackdrop />
 
       <div className="tol-legend">
-        <span><i className="tol-dot tol-dot-trunk" /> Matriarch (trunk)</span>
+        <span><i className="tol-dot tol-dot-trunk" /> Head of Family (trunk)</span>
         <span><i className="tol-dot tol-dot-leaf" /> Living branches &amp; leaves</span>
         <span><i className="tol-dot tol-dot-root" /> Elders (roots)</span>
       </div>
@@ -186,7 +186,7 @@ export default function TreeOfLifeView({ people, links }) {
                 </text>
                 {n.kind === 'trunk' && (
                   <text className="tol-label-tag" y={st.r + 30} textAnchor="middle">
-                    MATRIARCH
+                    HEAD
                   </text>
                 )}
               </g>
@@ -195,7 +195,7 @@ export default function TreeOfLifeView({ people, links }) {
         </g>
       </svg>
 
-      <p className="tol-hint">🌳 Trunk = Matriarch · branches grow into living leaves · roots reach down to your elders. Scroll to zoom, drag to pan.</p>
+      <p className="tol-hint">🌳 Trunk = Head of Family · branches grow into living leaves · roots reach down to your elders. Scroll to zoom, drag to pan.</p>
     </div>
   );
 }

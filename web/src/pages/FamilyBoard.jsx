@@ -142,9 +142,9 @@ export default function FamilyBoard() {
 // credential (which are the only ways members surfaced before this existed).
 function FamilyRosterCard({ family, members }) {
   const sorted = [...members].sort((a, b) => {
-    const aMat = a.role === 'matriarch';
-    const bMat = b.role === 'matriarch';
-    if (aMat !== bMat) return aMat ? -1 : 1; // Matriarch first
+    const aHead = a.role === 'head' || a.role === 'matriarch';
+    const bHead = b.role === 'head' || b.role === 'matriarch';
+    if (aHead !== bHead) return aHead ? -1 : 1;
     return (a.displayName ?? '').localeCompare(b.displayName ?? '');
   });
 
@@ -183,7 +183,7 @@ function FamilyRosterCard({ family, members }) {
                   {m.occupation ? ` · ${occupationLabel(m.occupation)}` : ''}
                 </span>
               </span>
-              {m.role === 'matriarch' && <span className="post-badge">Matriarch</span>}
+              {(m.role === 'head' || m.role === 'matriarch') && <span className="post-badge">Head of Family</span>}
             </li>
           ))}
         </ul>
@@ -303,7 +303,7 @@ function FamilyMakeupCard({ profile, user, members }) {
       <h3 style={{ marginTop: 0 }}>Family Makeup</h3>
       <p className="muted">
         A fun, private-to-your-family snapshot built from what members share about themselves —
-        never shown outside this family unless your Matriarch opts in to the public leaderboard.
+        never shown outside this family unless your Head of Family opts in to the public leaderboard.
       </p>
 
       {breakdown.length === 0 ? (
@@ -400,7 +400,7 @@ function FamilyCredentialsCard({ profile, user, members }) {
       <p className="muted">
         Claimed by each member about themselves — and because professional licensing records are
         public by design, every license claim links to the official public registry where anyone
-        can verify it. Private to your family unless your Matriarch opts in to the public
+        can verify it. Private to your family unless your Head of Family opts in to the public
         leaderboard.
       </p>
 

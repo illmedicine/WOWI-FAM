@@ -10,7 +10,7 @@ export const createFamily = (data) => httpsCallable(functions, 'createFamily')(d
 
 export const claimSeedFamily = (data) => httpsCallable(functions, 'claimSeedFamily')(data);
 // data: { familyId } — converts an unclaimed Census/SSA seed record into a real,
-// Matriarch-owned family.
+// Head of Family-owned family.
 
 export const requestJoinByFid = (data) => httpsCallable(functions, 'requestJoinByFid')(data);
 // data: { fid, message }
@@ -30,11 +30,11 @@ export const addRelationship = (data) => httpsCallable(functions, 'addRelationsh
 // data: { otherUid, type: 'PARENT_OF'|'CHILD_OF'|'SIBLING_OF'|'MARRIED_TO' }
 
 export const createTreeEntity = (data) => httpsCallable(functions, 'createTreeEntity')(data);
-// data: { familyId, firstName, lastName, ageEstimate, deceased, isMatriarchTrunk, x, y }
-// Matriarch-only. Returns { nodeId, claimToken }.
+// data: { familyId, firstName, lastName, ageEstimate, deceased, isTrunk, x, y }
+// Head-of-family only. Returns { nodeId, claimToken }.
 
 export const deleteTreeEntity = (data) => httpsCallable(functions, 'deleteTreeEntity')(data);
-// data: { familyId, nodeId } — Matriarch-only.
+// data: { familyId, nodeId } — Head of Family-only.
 
 export const getTreeClaimPreview = (data) =>
   httpsCallable(functions, 'getTreeClaimPreview')(data);
@@ -46,7 +46,7 @@ export const claimTreeEntity = (data) => httpsCallable(functions, 'claimTreeEnti
 // ---- Stewards (delegated tree-editing rights) ----
 export const createEditorInvite = (data) =>
   httpsCallable(functions, 'createEditorInvite')(data);
-// data: { familyId } — Matriarch/Steward mints a Steward invite token.
+// data: { familyId } — Head of Family/Steward mints a Steward invite token.
 
 export const getEditorInvitePreview = (data) =>
   httpsCallable(functions, 'getEditorInvitePreview')(data);
@@ -60,20 +60,20 @@ export const grantTreeEditor = (data) => httpsCallable(functions, 'grantTreeEdit
 // data: { familyId, targetUid } — promote an existing member to Steward.
 
 export const revokeTreeEditor = (data) => httpsCallable(functions, 'revokeTreeEditor')(data);
-// data: { familyId, targetUid } — founding Matriarch revokes Steward rights.
+// data: { familyId, targetUid } — founding Head of Family revokes Steward rights.
 
 export const updateMyLocation = (data) => httpsCallable(functions, 'updateMyLocation')(data);
 // data: { city, state, country } — geocoded server-side, self-only.
 
 export const updateFamilySettings = (data) =>
   httpsCallable(functions, 'updateFamilySettings')(data);
-// data: { familyId, shareOccupationStats } — Matriarch-only.
+// data: { familyId, shareOccupationStats } — Head of Family-only.
 
 // ---- FID Lineage (branch ↔ root connections) ----
 export const linkFamilyLineage = (data) =>
   httpsCallable(functions, 'linkFamilyLineage')(data);
 // data: { branchFamilyId, rootFamilyId, originNodeId }
-// Branch Matriarch/Steward traces their family's origin to a node in a root-FID tree.
+// Branch Head of Family/Steward traces their family's origin to a node in a root-FID tree.
 
 export const getFamilyLineage = (data) =>
   httpsCallable(functions, 'getFamilyLineage')(data);

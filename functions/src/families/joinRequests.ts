@@ -30,7 +30,7 @@ async function createJoinRequest(
   if (familyData.isSeed && familyData.claimStatus === 'unclaimed') {
     throw new HttpsError(
       'failed-precondition',
-      'This family is an unclaimed historical record with no Matriarch yet — claim it instead of requesting to join.'
+      'This family is an unclaimed historical record with no Head of Family yet — claim it instead of requesting to join.'
     );
   }
 
@@ -79,13 +79,15 @@ export const requestJoinByFamilyId = onCall(async (request) => {
   return createJoinRequest(uid, familyId, message, request);
 });
 
-async function assertIsMatriarch(uid: string, familyId: string) {
+async function assertIsFamilyHead(uid: string, familyId: string) {
   const familySnap = await db.doc(`families/${familyId}`).get();
   if (!familySnap.exists) throw new HttpsError('not-found', 'Family not found.');
-  if (familySnap.data()?.matriarchUid !== uid) {
-    throw new HttpsError('permission-denied', 'Only the Matriarch admin can do that.');
+  const data = familySnap.data()!;
+  const headUid = data.headUid ?? data.matriarchUid;
+  if (headUid !== uid) {
+    throw new HttpsError('permission-denied', 'Only the Head of Family can do that.');
   }
-  return familySnap.data()!;
+  return data;
 }
 
 export const approveJoinRequest = onCall({ secrets: NEO4J_SECRETS }, async (request) => {
@@ -96,7 +98,7 @@ export const approveJoinRequest = onCall({ secrets: NEO4J_SECRETS }, async (requ
     throw new HttpsError('invalid-argument', 'familyId and requestUid are required.');
   }
 
-  await assertIsMatriarch(uid, familyId);
+  await assertIsFamilyHead(uid, familyId);
 
   const reqRef = db.doc(`families/${familyId}/joinRequests/${requestUid}`);
   const reqSnap = await reqRef.get();
@@ -145,7 +147,7 @@ export const rejectJoinRequest = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'familyId and requestUid are required.');
   }
 
-  await assertIsMatriarch(uid, familyId);
+  await assertIsFamilyHead(uid, familyId);
 
   const reqRef = db.doc(`families/${familyId}/joinRequests/${requestUid}`);
   const reqSnap = await reqRef.get();

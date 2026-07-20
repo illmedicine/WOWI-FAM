@@ -36,8 +36,8 @@ service cloud.firestore {
       );
     }
 
-    function isMatriarch(familyId) {
-      return isFamilyMember(familyId) && tokenRole() == 'matriarch';
+    function isHead(familyId) {
+      return isFamilyMember(familyId) && (tokenRole() == 'head' || tokenRole() == 'matriarch');
     }
 
     // Delegated admin: holds isDelegate claim and belongs to the family via
@@ -47,11 +47,11 @@ service cloud.firestore {
       return isAnyFamilyMember(familyId) && request.auth.token.isDelegate == true;
     }
 
-    // Tree-building rights: the Matriarch, a Delegated Guardian, or any member
+    // Tree-building rights: the Head of Family, a Delegated Guardian, or any member
     // granted Steward rights (custom claim treeEditor).
     function canEditTree(familyId) {
       return isFamilyMember(familyId) &&
-        (tokenRole() == 'matriarch' ||
+        (tokenRole() == 'head' || tokenRole() == 'matriarch' ||
          request.auth.token.treeEditor == true ||
          isDelegate(familyId));
     }
@@ -75,7 +75,7 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
-    // ---- Families (private full record — members/matriarch only) ----
+    // ---- Families (private full record — members/head only) ----
     match /families/{familyId} {
       // Any member of this family (primary or secondary/shared) may read the record.
       allow read: if isAnyFamilyMember(familyId);
@@ -84,16 +84,16 @@ service cloud.firestore {
       // ---- Family tree ----
       // Nodes are readable by every family member (primary or secondary — e.g. a
       // daughter who belongs to both parents' trees). Write access requires being
-      // the Matriarch, Delegated Guardian, or Steward of THIS family specifically.
+      // the Head of Family, Delegated Guardian, or Steward of THIS family specifically.
       match /tree/{nodeId} {
         allow read: if isAnyFamilyMember(familyId);
         allow update: if canEditTree(familyId) &&
           onlyChangedKeys(['x', 'y', 'firstName', 'lastName', 'ageEstimate',
-                           'deceased', 'isMatriarchTrunk', 'isAncestralRoot']);
+                           'deceased', 'isTrunk', 'isAncestralRoot']);
         allow create, delete: if false; // via createTreeEntity / deleteTreeEntity
       }
 
-      // Connectors between tree nodes. The Matriarch, Delegated Guardian, or any
+      // Connectors between tree nodes. The Head of Family, Delegated Guardian, or any
       // Steward draws/removes them directly; other members can only look.
       match /treeEdges/{edgeId} {
         allow read: if isAnyFamilyMember(familyId);
@@ -101,7 +101,7 @@ service cloud.firestore {
       }
 
       match /joinRequests/{requestId} {
-        allow read: if isSignedIn() && (uid() == requestId || isMatriarch(familyId) || isDelegate(familyId));
+        allow read: if isSignedIn() && (uid() == requestId || isHead(familyId) || isDelegate(familyId));
         allow create: if isSignedIn() && uid() == requestId &&
           request.resource.data.uid == uid() &&
           request.resource.data.status == 'pending';
@@ -112,16 +112,16 @@ service cloud.firestore {
         allow read: if isFamilyMember(familyId);
         allow create: if isFamilyMember(familyId) && request.resource.data.authorUid == uid();
         allow update: if isFamilyMember(familyId) &&
-          (resource.data.authorUid == uid() || isMatriarch(familyId) ||
+          (resource.data.authorUid == uid() || isHead(familyId) ||
            onlyChangedKeys(['likeUids']));
         allow delete: if isFamilyMember(familyId) &&
-          (resource.data.authorUid == uid() || isMatriarch(familyId));
+          (resource.data.authorUid == uid() || isHead(familyId));
 
         match /comments/{commentId} {
           allow read: if isFamilyMember(familyId);
           allow create: if isFamilyMember(familyId) && request.resource.data.authorUid == uid();
           allow delete: if isFamilyMember(familyId) &&
-            (resource.data.authorUid == uid() || isMatriarch(familyId));
+            (resource.data.authorUid == uid() || isHead(familyId));
           allow update: if false;
         }
       }
