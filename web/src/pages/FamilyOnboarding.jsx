@@ -200,6 +200,10 @@ function CreatePanel({ setBusy, setError, busy }) {
   const [baseCity, setBaseCity] = useState('');
   const [baseState, setBaseState] = useState('');
   const [baseCountry, setBaseCountry] = useState('');
+  const [fidType, setFidType] = useState('branch');
+  const [canonicalAncestorName, setCanonicalAncestorName] = useState('');
+
+  const isRoot = fidType === 'root';
 
   async function submit(e) {
     e.preventDefault();
@@ -211,6 +215,8 @@ function CreatePanel({ setBusy, setError, busy }) {
         baseCity: baseCity.trim(),
         baseState,
         baseCountry,
+        fidType,
+        ...(isRoot ? { canonicalAncestorName: canonicalAncestorName.trim() } : {}),
       });
     } catch (err) {
       setError(err.message);
@@ -221,15 +227,69 @@ function CreatePanel({ setBusy, setError, busy }) {
 
   return (
     <div className="card">
-      <p className="muted">
-        You'll become the Matriarch admin for this family and get a unique FID code to invite
-        relatives.
-      </p>
+      <div style={{ display: 'flex', gap: 0, marginBottom: 16, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-color, #2a3a2a)' }}>
+        <button
+          type="button"
+          onClick={() => setFidType('branch')}
+          style={{
+            flex: 1, padding: '10px 0', fontWeight: 600, fontSize: 13, cursor: 'pointer',
+            background: !isRoot ? 'var(--accent, #2f9e63)' : 'transparent',
+            color: !isRoot ? '#fff' : 'inherit',
+            border: 'none',
+          }}
+        >
+          🌿 My family tree
+        </button>
+        <button
+          type="button"
+          onClick={() => setFidType('root')}
+          style={{
+            flex: 1, padding: '10px 0', fontWeight: 600, fontSize: 13, cursor: 'pointer',
+            background: isRoot ? 'var(--accent, #2f9e63)' : 'transparent',
+            color: isRoot ? '#fff' : 'inherit',
+            border: 'none',
+            borderLeft: '1px solid var(--border-color, #2a3a2a)',
+          }}
+        >
+          👑 Ancestral lineage root
+        </button>
+      </div>
+
+      {isRoot ? (
+        <p className="muted" style={{ marginTop: 0 }}>
+          A <strong>lineage root</strong> anchors your entire extended family to a known deceased
+          ancestor. Branch families (cousins, descendants) can later trace their origin back to this
+          root on the globe. You'll manage this tree as a Delegated Guardian — the living matriarch
+          holds the nominal role.
+        </p>
+      ) : (
+        <p className="muted" style={{ marginTop: 0 }}>
+          You'll become the Matriarch admin for this family and get a unique FID code to invite
+          relatives.
+        </p>
+      )}
+
       <form onSubmit={submit}>
         <div className="field">
           <label>Family name</label>
           <input value={name} onChange={(e) => setName(e.target.value)} required />
         </div>
+
+        {isRoot && (
+          <div className="field">
+            <label>Canonical ancestor name 👑</label>
+            <input
+              value={canonicalAncestorName}
+              onChange={(e) => setCanonicalAncestorName(e.target.value)}
+              placeholder="e.g. Ruth Haywood"
+              required
+            />
+            <p className="muted" style={{ margin: '4px 0 0', fontSize: 12 }}>
+              The oldest known deceased ancestor this lineage is anchored to.
+            </p>
+          </div>
+        )}
+
         <LocationFields
           country={baseCountry}
           state={baseState}
@@ -240,7 +300,7 @@ function CreatePanel({ setBusy, setError, busy }) {
           required
         />
         <button className="btn btn-primary" type="submit" disabled={busy}>
-          Create family
+          {isRoot ? 'Create lineage root' : 'Create family'}
         </button>
       </form>
     </div>

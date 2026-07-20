@@ -107,6 +107,9 @@ export const approveJoinRequest = onCall({ secrets: NEO4J_SECRETS }, async (requ
   const memberSnap = await db.doc(`users/${requestUid}`).get();
   const memberCountry = memberSnap.data()?.location?.country as string | undefined;
 
+  const familySnap = await db.doc(`families/${familyId}`).get();
+  const familyData = familySnap.data();
+
   await reqRef.update({ status: 'approved', decidedAt: FieldValue.serverTimestamp() });
 
   await db.doc(`families/${familyId}`).update({
@@ -123,6 +126,8 @@ export const approveJoinRequest = onCall({ secrets: NEO4J_SECRETS }, async (requ
 
   await db.doc(`users/${requestUid}`).update({
     familyId,
+    familyName: familyData?.name,
+    familyFid: familyData?.fid,
     role: 'member',
     pendingRequest: null,
   });

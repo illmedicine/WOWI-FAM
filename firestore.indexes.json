@@ -1,6 +1,38 @@
 {
   "indexes": [
     {
+      "collectionGroup": "lineageLinks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "branchFamilyId", "order": "ASCENDING" },
+        { "fieldPath": "confirmedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "lineageLinks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "rootFamilyId", "order": "ASCENDING" },
+        { "fieldPath": "confirmedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "families",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "fidType", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "joinRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "families_public",
       "queryScope": "COLLECTION",
       "fields": [

@@ -1,18 +1,24 @@
 import { useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 
 // Shows the family's unique FID code and shareable invite link. Visible to all
 // members (any member can pass the code along — joining is still gated by
 // Matriarch approval, so sharing the FID never bypasses the walled garden).
 export default function FamilyInviteCard({ family }) {
+  const { profile } = useAuth();
   const [copied, setCopied] = useState(false);
 
-  if (!family) return <div className="card"><p className="muted">Loading family invite...</p></div>;
+  // Use FID from family doc, fallback to profile's familyFid if family data hasn't loaded
+  const fid = family?.fid || profile?.familyFid;
+  const familyName = family?.name || profile?.familyName;
 
-  const inviteLink = `${window.location.origin}/join?fid=${family.fid}`;
+  if (!fid) return null;
+
+  const inviteLink = `${window.location.origin}/join?fid=${fid}`;
   const inviteMessage =
-    `You're invited to join ${family.name} on WOWI-FAM — our family's private board, chat, and global family tree.\n\n` +
+    `You're invited to join ${familyName} on WI-FAM — our family's private board, chat, and global family tree.\n\n` +
     `Join here: ${inviteLink}\n` +
-    `Or sign in at ${window.location.origin} and enter our Family ID code: ${family.fid}`;
+    `Or sign in at ${window.location.origin} and enter our Family ID code: ${fid}`;
 
   async function copyLink() {
     try {
@@ -27,7 +33,7 @@ export default function FamilyInviteCard({ family }) {
   async function shareInvite() {
     if (navigator.share) {
       try {
-        await navigator.share({ title: `Join ${family.name} on WOWI-FAM`, text: inviteMessage });
+        await navigator.share({ title: `Join ${family.name} on WI-FAM`, text: inviteMessage });
       } catch {
         // user cancelled the share sheet — nothing to do
       }
@@ -35,14 +41,14 @@ export default function FamilyInviteCard({ family }) {
   }
 
   const mailto =
-    `mailto:?subject=${encodeURIComponent(`Join ${family.name} on WOWI-FAM`)}` +
+    `mailto:?subject=${encodeURIComponent(`Join ${family.name} on WI-FAM`)}` +
     `&body=${encodeURIComponent(inviteMessage)}`;
 
   return (
     <div className="card">
       <h3 style={{ marginTop: 0 }}>Invite your family</h3>
       <p className="muted" style={{ marginBottom: 8 }}>
-        Your Family ID code: <span className="fid-code">{family.fid}</span>
+        Your Family ID code: <span className="fid-code">{fid}</span>
       </p>
       <p className="muted">
         Share the link or code with relatives — they'll sign in with Google and request to join,

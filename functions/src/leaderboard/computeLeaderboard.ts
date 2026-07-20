@@ -13,6 +13,38 @@ function ageFromBirthDate(birthDate: string): number | null {
   return age;
 }
 
+// Number of generations spanned by a family's tree edges (longest chain), used
+// as a heavy Prestige input — deep lineage is the hardest thing to build.
+function generationDepth(edges: { source: string; target: string }[]): number {
+  if (!edges.length) return 0;
+  const nodes = new Set<string>();
+  const children = new Map<string, string[]>();
+  const indeg = new Map<string, number>();
+  for (const e of edges) {
+    nodes.add(e.source);
+    nodes.add(e.target);
+  }
+  for (const id of nodes) indeg.set(id, 0);
+  for (const e of edges) {
+    if (!children.has(e.source)) children.set(e.source, []);
+    children.get(e.source)!.push(e.target);
+    indeg.set(e.target, (indeg.get(e.target) ?? 0) + 1);
+  }
+  const layer = new Map<string, number>([...nodes].map((id) => [id, 0]));
+  const work = new Map(indeg);
+  const q = [...nodes].filter((id) => (indeg.get(id) ?? 0) === 0);
+  let guard = 0;
+  while (q.length && guard++ < nodes.size * 4 + 4) {
+    const id = q.shift()!;
+    for (const c of children.get(id) ?? []) {
+      layer.set(c, Math.max(layer.get(c) ?? 0, (layer.get(id) ?? 0) + 1));
+      work.set(c, (work.get(c) ?? 0) - 1);
+      if ((work.get(c) ?? 0) === 0) q.push(c);
+    }
+  }
+  return Math.max(0, ...[...layer.values()]) + 1;
+}
+
 // Deliberately run on a schedule rather than on every write — global leaderboard
 // stats are cross-family aggregates, so recomputing them on each event/join would
 // mean scanning every family's data on every single user action.
@@ -152,6 +184,68 @@ export async function computeLeaderboard() {
   }
   credentialLeaders.sort((a, b) => b.percent - a.percent);
 
+  // ---- Prestige / RP ----
+  // One competitive score that rewards a deep, verified, well-connected tree —
+  // exactly the behaviour the platform wants to grow. Verified members (a real
+  // person who signed in with Google and claimed their node) are weighted
+  // heavily, so families are pulled to get everyone on and authenticated.
+  const treeNodesSnap = await db.collectionGroup('tree').get();
+  const treeStatsByFamily = new Map<string, { total: number; verified: number }>();
+  for (const doc of treeNodesSnap.docs) {
+    const familyId = doc.ref.parent.parent?.id;
+    if (!familyId) continue;
+    const cur = treeStatsByFamily.get(familyId) ?? { total: 0, verified: 0 };
+    cur.total += 1;
+    if (doc.data().claimedByUid) cur.verified += 1;
+    treeStatsByFamily.set(familyId, cur);
+  }
+
+  const treeEdgesSnap = await db.collectionGroup('treeEdges').get();
+  const treeEdgesByFamily = new Map<string, { source: string; target: string }[]>();
+  for (const doc of treeEdgesSnap.docs) {
+    const familyId = doc.ref.parent.parent?.id;
+    if (!familyId) continue;
+    const list = treeEdgesByFamily.get(familyId) ?? [];
+    const d = doc.data();
+    list.push({ source: d.source, target: d.target });
+    treeEdgesByFamily.set(familyId, list);
+  }
+
+  const rpByFamily = new Map<string, number>();
+  const prestige = rankedFamilies
+    .map((f: any) => {
+      const tree = treeStatsByFamily.get(f.id) ?? { total: 0, verified: 0 };
+      const edges = treeEdgesByFamily.get(f.id) ?? [];
+      const depth = generationDepth(edges);
+      const parentsWithKids = new Set(edges.map((e) => e.source)).size;
+      const avgKids = parentsWithKids ? edges.length / parentsWithKids : 0;
+      const density = Math.round(Math.max(0, avgKids - 1) * 20);
+      const memberCount = f.memberCount ?? 0;
+      const countries = f.countries?.length ?? 0;
+      const events = eventCountByFamily.get(f.id) ?? 0;
+      const rp = Math.round(
+        memberCount * 12 +
+          countries * 30 +
+          events * 18 +
+          tree.total * 6 +
+          tree.verified * 25 +
+          depth * 45 +
+          density
+      );
+      rpByFamily.set(f.id, rp);
+      return {
+        familyId: f.id,
+        name: f.name,
+        rp,
+        memberCount,
+        verified: tree.verified,
+        treeSize: tree.total,
+        depth,
+      };
+    })
+    .sort((a, b) => b.rp - a.rp);
+  const topByPrestige = prestige.slice(0, TOP_N);
+
   const topBySize = [...rankedFamilies]
     .sort((a: any, b: any) => (b.memberCount ?? 0) - (a.memberCount ?? 0))
     .slice(0, TOP_N)
@@ -181,6 +275,7 @@ export async function computeLeaderboard() {
 
   await db.doc('leaderboard/global').set({
     updatedAt: FieldValue.serverTimestamp(),
+    topByPrestige,
     topBySize,
     topBySpread,
     topByEvents,
@@ -198,7 +293,10 @@ export async function computeLeaderboard() {
   for (let i = 0; i < allFamilies.length; i += CHUNK_SIZE) {
     const batch = db.batch();
     for (const f of allFamilies.slice(i, i + CHUNK_SIZE)) {
-      batch.update(db.doc(`families_public/${f.id}`), { countryCount: f.countries?.length ?? 0 });
+      batch.update(db.doc(`families_public/${f.id}`), {
+        countryCount: f.countries?.length ?? 0,
+        rp: rpByFamily.get(f.id) ?? 0,
+      });
     }
     await batch.commit();
   }

@@ -19,12 +19,41 @@ service cloud.firestore {
       return request.auth.token.role;
     }
 
+    // Primary-family membership (used for write/admin gates — unchanged semantics).
     function isFamilyMember(familyId) {
       return isSignedIn() && tokenFamilyId() == familyId;
     }
 
+    // Multi-family read access: satisfied if the familyId appears in the user's
+    // familyIds[] claim (which includes their primary familyId) OR matches the
+    // primary familyId directly (for accounts created before multi-membership was
+    // introduced that haven't refreshed their token yet).
+    function isAnyFamilyMember(familyId) {
+      return isSignedIn() && (
+        tokenFamilyId() == familyId ||
+        (request.auth.token.familyIds != null &&
+         familyId in request.auth.token.familyIds)
+      );
+    }
+
     function isMatriarch(familyId) {
       return isFamilyMember(familyId) && tokenRole() == 'matriarch';
+    }
+
+    // Delegated admin: holds isDelegate claim and belongs to the family via
+    // multi-membership. Server-side functions enforce the delegateAdminUids list;
+    // this rule just covers direct client reads of admin-scoped data.
+    function isDelegate(familyId) {
+      return isAnyFamilyMember(familyId) && request.auth.token.isDelegate == true;
+    }
+
+    // Tree-building rights: the Matriarch, a Delegated Guardian, or any member
+    // granted Steward rights (custom claim treeEditor).
+    function canEditTree(familyId) {
+      return isFamilyMember(familyId) &&
+        (tokenRole() == 'matriarch' ||
+         request.auth.token.treeEditor == true ||
+         isDelegate(familyId));
     }
 
     function onlyChangedKeys(keys) {
@@ -48,11 +77,31 @@ service cloud.firestore {
 
     // ---- Families (private full record — members/matriarch only) ----
     match /families/{familyId} {
-      allow read: if isFamilyMember(familyId);
+      // Any member of this family (primary or secondary/shared) may read the record.
+      allow read: if isAnyFamilyMember(familyId);
       allow write: if false; // only Cloud Functions (admin SDK) mutate this
 
+      // ---- Family tree ----
+      // Nodes are readable by every family member (primary or secondary — e.g. a
+      // daughter who belongs to both parents' trees). Write access requires being
+      // the Matriarch, Delegated Guardian, or Steward of THIS family specifically.
+      match /tree/{nodeId} {
+        allow read: if isAnyFamilyMember(familyId);
+        allow update: if canEditTree(familyId) &&
+          onlyChangedKeys(['x', 'y', 'firstName', 'lastName', 'ageEstimate',
+                           'deceased', 'isMatriarchTrunk', 'isAncestralRoot']);
+        allow create, delete: if false; // via createTreeEntity / deleteTreeEntity
+      }
+
+      // Connectors between tree nodes. The Matriarch, Delegated Guardian, or any
+      // Steward draws/removes them directly; other members can only look.
+      match /treeEdges/{edgeId} {
+        allow read: if isAnyFamilyMember(familyId);
+        allow create, update, delete: if canEditTree(familyId);
+      }
+
       match /joinRequests/{requestId} {
-        allow read: if isSignedIn() && (uid() == requestId || isMatriarch(familyId));
+        allow read: if isSignedIn() && (uid() == requestId || isMatriarch(familyId) || isDelegate(familyId));
         allow create: if isSignedIn() && uid() == requestId &&
           request.resource.data.uid == uid() &&
           request.resource.data.status == 'pending';
@@ -84,11 +133,36 @@ service cloud.firestore {
       }
     }
 
+    // ---- Lineage links (branch → root FID connections) ----
+    // Written by Cloud Functions only. Any signed-in user may read a link that
+    // involves a family they belong to (so the globe can show their origin path).
+    match /lineageLinks/{linkId} {
+      allow read: if isSignedIn() && (
+        isAnyFamilyMember(resource.data.branchFamilyId) ||
+        isAnyFamilyMember(resource.data.rootFamilyId)
+      );
+      allow write: if false; // via linkFamilyLineage callable
+    }
+
     // ---- Public, search/leaderboard-safe family directory ----
     // Kept in sync by Cloud Functions whenever a family's public stats change.
     match /families_public/{familyId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    // ---- Tree claim-token lookup (token -> familyId/nodeId) ----
+    // Capability tokens for claiming a tree entity. Never client-accessible:
+    // resolved only inside the getTreeClaimPreview / claimTreeEntity functions
+    // (admin SDK), so a token can't be enumerated or forged from the client.
+    match /treeClaimTokens/{token} {
+      allow read, write: if false;
+    }
+
+    // ---- Steward (editor) invite tokens (token -> familyId) ----
+    // Resolved only inside the editor-invite Cloud Functions (admin SDK).
+    match /editorInviteTokens/{token} {
+      allow read, write: if false;
     }
 
     // ---- Direct messages ----

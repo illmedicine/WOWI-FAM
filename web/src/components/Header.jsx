@@ -14,12 +14,15 @@ export default function Header() {
   return (
     <header className="app-header">
       <Link to="/" className="brand">
-        WOWI<span>-FAM</span>
+        <img src="/wifamminilogo.png" alt="WI-FAM" className="brand-logo" />
+        WI<span>-FAM</span>
       </Link>
       <nav className="app-nav">
         {user && profile?.familyId && navLink('/board', 'Family Board')}
+        {user && profile?.familyId && navLink('/tree', 'Family Tree')}
         {user && profile?.familyId && navLink('/chat', 'Chat')}
         {user && profile?.role === 'matriarch' && navLink('/admin', 'Admin')}
+        {navLink('/gallery', 'Famous Trees')}
         {navLink('/leaderboard', 'Global Leaderboard')}
       </nav>
       <div className="auth-controls">

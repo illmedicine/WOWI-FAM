@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { approveJoinRequest, rejectJoinRequest, updateFamilySettings } from '../lib/api';
+import {
+  approveJoinRequest,
+  getFamilyLineage,
+  linkFamilyLineage,
+  rejectJoinRequest,
+  updateFamilySettings,
+} from '../lib/api';
 import FamilyInviteCard from '../components/FamilyInviteCard';
 
 export default function MatriarchAdmin() {
@@ -15,12 +21,27 @@ export default function MatriarchAdmin() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    // Single-field filter only — no orderBy — so this needs no composite index
+    // and works the instant a request is written. Pending requests are always a
+    // small list, so we sort them oldest-first in JS below.
     const q = query(
       collection(db, 'families', familyId, 'joinRequests'),
-      where('status', '==', 'pending'),
-      orderBy('createdAt', 'asc')
+      where('status', '==', 'pending')
     );
-    return onSnapshot(q, (snap) => setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        rows.sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0));
+        setRequests(rows);
+      },
+      (err) => {
+        // Surface query failures instead of silently showing an empty
+        // "no pending requests" state forever.
+        console.error('joinRequests listener error:', err);
+        setError(`Could not load join requests: ${err.message}`);
+      }
+    );
   }, [familyId]);
 
   useEffect(() => {
@@ -60,6 +81,11 @@ export default function MatriarchAdmin() {
       {error && <p className="error-text">{error}</p>}
 
       <FamilyInviteCard family={family} />
+
+      {family && <DelegateGuardiansCard family={family} />}
+      {family && family.fidType === 'branch' && (
+        <LineageOriginCard familyId={familyId} family={family} onError={setError} />
+      )}
 
       {family && (
         <div className="card">
@@ -125,6 +151,197 @@ export default function MatriarchAdmin() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+// Shows the delegated guardians on a root-FID family, or notes that this family
+// has no delegation configured. Delegates are set at creation time for now.
+function DelegateGuardiansCard({ family }) {
+  const delegates = family?.delegateAdminUids ?? [];
+  const isRoot = family?.fidType === 'root';
+
+  if (!isRoot && delegates.length === 0) return null;
+
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>
+        {isRoot ? '👑 Lineage Root · Delegated Guardians' : '🛡️ Delegated Guardians'}
+      </h3>
+      {isRoot && family?.canonicalAncestorName && (
+        <p className="muted" style={{ marginTop: 0 }}>
+          This is the <strong>canonical lineage root</strong> anchored to{' '}
+          <strong>{family.canonicalAncestorName}</strong>. Branch families can trace their origin
+          back to this tree on the globe.
+        </p>
+      )}
+      {delegates.length === 0 ? (
+        <p className="muted">No delegated guardians set. Add them when creating a root FID.</p>
+      ) : (
+        <>
+          <p className="muted">
+            These members manage this tree on behalf of the living matriarch and have full admin
+            rights without holding the Matriarch role.
+          </p>
+          <ul className="leaderboard-list">
+            {delegates.map((uid) => (
+              <li key={uid}>
+                <span>🛡️ {uid}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Lets a branch family link its origin back to a node in a root-FID tree.
+// The Matriarch searches for the root family by FID, then picks the origin node.
+function LineageOriginCard({ familyId, family, onError }) {
+  const [chain, setChain] = useState(null);
+  const [rootFid, setRootFid] = useState('');
+  const [rootFamily, setRootFamily] = useState(null);
+  const [treeNodes, setTreeNodes] = useState([]);
+  const [selectedNodeId, setSelectedNodeId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [lookupBusy, setLookupBusy] = useState(false);
+
+  useEffect(() => {
+    if (!family?.originFamilyId) return;
+    getFamilyLineage({ familyId })
+      .then((res) => setChain(res.data?.chain ?? []))
+      .catch(() => {});
+  }, [familyId, family?.originFamilyId]);
+
+  async function lookupRoot(e) {
+    e.preventDefault();
+    const fid = rootFid.trim().toUpperCase();
+    if (!fid) return;
+    setLookupBusy(true);
+    setRootFamily(null);
+    setTreeNodes([]);
+    setSelectedNodeId('');
+    try {
+      // Resolve FID → familyId via the public fids collection
+      const fidSnap = await getDocs(
+        query(collection(db, 'families_public'), where('fid', '==', fid))
+      );
+      if (fidSnap.empty) { onError('No family found for that FID.'); return; }
+      const rootDoc = fidSnap.docs[0];
+      const rootData = { id: rootDoc.id, ...rootDoc.data() };
+      setRootFamily(rootData);
+
+      const nodesSnap = await getDocs(collection(db, 'families', rootDoc.id, 'tree'));
+      setTreeNodes(nodesSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setLookupBusy(false);
+    }
+  }
+
+  async function saveLink() {
+    if (!rootFamily || !selectedNodeId) return;
+    setBusy(true);
+    try {
+      await linkFamilyLineage({
+        branchFamilyId: familyId,
+        rootFamilyId: rootFamily.id,
+        originNodeId: selectedNodeId,
+      });
+      const res = await getFamilyLineage({ familyId });
+      setChain(res.data?.chain ?? []);
+      setRootFamily(null);
+      setTreeNodes([]);
+      setRootFid('');
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>🌐 Lineage Origin</h3>
+
+      {chain && chain.length > 1 ? (
+        <>
+          <p className="muted">Your family's lineage traces back through:</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            {chain.map((step, i) => (
+              <span key={step.familyId} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span
+                  style={{
+                    padding: '3px 10px', borderRadius: 20, fontSize: 13, fontWeight: 600,
+                    background: step.fidType === 'root' ? 'var(--accent, #2f9e63)' : 'var(--surface-2, #1a2a1a)',
+                    color: step.fidType === 'root' ? '#fff' : 'inherit',
+                  }}
+                >
+                  {step.fidType === 'root' ? '👑 ' : ''}{step.familyName ?? step.familyId}
+                </span>
+                {i < chain.length - 1 && <span className="muted">←</span>}
+              </span>
+            ))}
+          </div>
+        </>
+      ) : family?.originFamilyId ? (
+        <p className="muted">Loading lineage chain…</p>
+      ) : (
+        <>
+          <p className="muted">
+            Connect your family's origin to a <strong>root FID</strong> — this draws a lineage arc
+            on the globe back to your oldest known ancestor's tree. Enter the root family's FID
+            code, then pick the ancestor node you descend from.
+          </p>
+          <form onSubmit={lookupRoot} style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <input
+              value={rootFid}
+              onChange={(e) => setRootFid(e.target.value)}
+              placeholder="Root family FID code"
+              style={{ flex: 1 }}
+            />
+            <button className="btn btn-ghost" type="submit" disabled={lookupBusy}>
+              {lookupBusy ? 'Looking up…' : 'Look up'}
+            </button>
+          </form>
+
+          {rootFamily && (
+            <>
+              <p style={{ margin: '0 0 8px', fontWeight: 600 }}>
+                {rootFamily.name} — {rootFamily.baseCity}, {rootFamily.baseState}
+              </p>
+              {treeNodes.length === 0 ? (
+                <p className="muted">This family's tree has no nodes yet.</p>
+              ) : (
+                <div className="field" style={{ marginBottom: 12 }}>
+                  <label>Select the ancestor you descend from</label>
+                  <select
+                    value={selectedNodeId}
+                    onChange={(e) => setSelectedNodeId(e.target.value)}
+                  >
+                    <option value="">— pick an ancestor —</option>
+                    {treeNodes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.firstName} {n.lastName}
+                        {n.isAncestralRoot ? ' 👑' : n.deceased ? ' 🕊️' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <button
+                className="btn btn-primary"
+                onClick={saveLink}
+                disabled={busy || !selectedNodeId}
+              >
+                {busy ? 'Saving…' : 'Link lineage origin'}
+              </button>
+            </>
+          )}
+        </>
+      )}
     </div>
   );
 }

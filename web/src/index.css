@@ -51,6 +51,16 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  /* clip (not hidden) so full-bleed canvases can span 100vw without a
+     horizontal scrollbar, while position: sticky on the header keeps working. */
+  overflow-x: clip;
+}
+
+/* Break a centered-column child out to the full viewport width, edge to edge. */
+.full-bleed {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
 }
 
 .app-header {
@@ -67,7 +77,17 @@ body {
   box-shadow: 0 1px 0 rgba(255, 183, 3, 0.08);
 }
 
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  margin-right: 6px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
 .brand {
+  display: flex;
+  align-items: center;
   font-weight: 800;
   font-size: 22px;
   background: linear-gradient(90deg, var(--sun-bright), var(--sun));
@@ -76,11 +96,6 @@ body {
   color: transparent;
   text-decoration: none;
   letter-spacing: 0.5px;
-}
-.brand::before {
-  content: '🧬';
-  margin-right: 6px;
-  filter: drop-shadow(0 0 6px rgba(255, 183, 3, 0.5));
 }
 .brand span {
   background: linear-gradient(90deg, var(--leaf), var(--water));
@@ -271,9 +286,9 @@ body {
   margin-left: -50vw;
   margin-right: -50vw;
   margin-top: -25px;
-  min-height: 82vh;
+  min-height: 94vh;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
   overflow: hidden;
   padding: 0;
@@ -283,6 +298,11 @@ body {
 .mega-tree-globe {
   position: absolute;
   inset: 0;
+  pointer-events: auto;
+  cursor: grab;
+}
+.mega-tree-globe:active {
+  cursor: grabbing;
 }
 .mega-tree-globe canvas {
   display: block;
@@ -294,14 +314,42 @@ body {
   position: relative;
   z-index: 1;
   max-width: 640px;
-  padding: 48px 16px;
+  padding: 28px 24px 44px;
+  pointer-events: none;
+  /* soft scrim so text stays readable over the animation */
+  background: radial-gradient(
+    75% 95% at 50% 100%,
+    rgba(2, 12, 7, 0.78) 0%,
+    rgba(2, 12, 7, 0.4) 55%,
+    rgba(2, 12, 7, 0) 100%
+  );
 }
-.hero-globe .hero-content h1 {
-  font-size: 48px;
-  margin-bottom: 8px;
+.hero-wordmark {
+  margin: 0 0 4px;
+  font-size: 32px;
+  letter-spacing: 0.14em;
+  color: #ecfff4;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
+}
+.hero-wordmark span {
   color: var(--sun-bright);
-  text-shadow: 0 0 28px rgba(255, 233, 168, 0.35);
-  letter-spacing: 1px;
+}
+.hero-globe .hero-content .btn-primary {
+  pointer-events: auto;
+}
+.hero-drag-hint {
+  margin-top: 18px !important;
+  font-size: 13px;
+  color: var(--text-muted) !important;
+  letter-spacing: 0.03em;
+}
+.hero-logo {
+  width: 220px;
+  max-width: 60vw;
+  height: auto;
+  display: block;
+  margin: 0 auto 12px;
+  filter: drop-shadow(0 0 24px rgba(255, 233, 168, 0.3));
 }
 .hero-globe .hero-content p {
   color: #cfe8d9;
@@ -576,5 +624,984 @@ select option {
 @media (prefers-reduced-motion: reduce) {
   .dna-spinner span {
     animation: none;
+  }
+}
+
+/* ---- Family Tree (React Flow) ---- */
+.tree-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tree-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.tree-banner {
+  background: var(--soil-light);
+  border: 1px solid var(--border-organic-strong);
+  border-left: 3px solid var(--sun);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  cursor: pointer;
+  word-break: break-all;
+}
+.tree-add-form {
+  border: 1px solid var(--border-organic-strong);
+}
+.tree-canvas {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  height: calc(100vh - 150px);
+  min-height: 560px;
+  border: none;
+  border-top: 1px solid var(--border-organic);
+  border-bottom: 1px solid var(--border-organic);
+  border-radius: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(47, 158, 99, 0.10) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(96, 130, 90, 0.12) 0%, transparent 70%),
+    var(--space-deep);
+}
+.tree-canvas > .react-flow {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+/* ---- Living lineage-mesh backdrop (DNA helices + mesh network) ---- */
+.tree-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.tree-backdrop svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mesh-line {
+  stroke: rgba(96, 165, 250, 0.14);
+  stroke-width: 0.8;
+}
+.mesh-dot {
+  fill: rgba(158, 213, 175, 0.55);
+}
+.mesh-net {
+  animation: mesh-breathe 9s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes mesh-breathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.9; }
+}
+.helix-strand {
+  fill: none;
+  stroke: var(--leaf);
+  stroke-width: 2;
+}
+.helix-rung {
+  stroke: rgba(96, 165, 250, 0.5);
+  stroke-width: 1.4;
+}
+.helix {
+  opacity: 0.28;
+  animation: helix-shimmer 6s ease-in-out infinite;
+}
+.helix-right {
+  animation-delay: -3s;
+}
+@keyframes helix-shimmer {
+  0%, 100% { opacity: 0.16; transform: translateX(0); }
+  50% { opacity: 0.38; transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mesh-net, .helix { animation: none; }
+}
+
+/* Organic glow auras on the nodes — leaves, trunk, roots */
+.tree-node-branch {
+  box-shadow: 0 0 0 1px var(--border-organic-strong), 0 0 16px rgba(74, 222, 128, 0.14),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.tree-node-branch:hover {
+  box-shadow: 0 0 0 1px var(--leaf), 0 0 22px rgba(74, 222, 128, 0.3), 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+.tree-node-root {
+  box-shadow: 0 0 0 1px rgba(138, 90, 43, 0.5), 0 0 16px rgba(138, 90, 43, 0.2),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.tree-node-branch .tree-node-avatar {
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.35);
+}
+
+/* Self-drawn branch connectors: soft leafy glow */
+.tree-backdrop + .react-flow .react-flow__viewport-portal svg,
+.react-flow__viewport-portal svg {
+  filter: drop-shadow(0 0 2.5px rgba(74, 222, 128, 0.4));
+}
+
+/* React Flow overrides to fit the dark, organic theme */
+.tree-canvas .react-flow__controls {
+  background: rgba(10, 22, 17, 0.9);
+  border: 1px solid var(--border-organic);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tree-canvas .react-flow__controls-button {
+  background: transparent;
+  border-bottom: 1px solid var(--border-organic);
+  color: var(--text);
+  fill: var(--text);
+}
+.tree-canvas .react-flow__controls-button:hover {
+  background: var(--soil-light);
+}
+.tree-canvas .react-flow__minimap {
+  background: rgba(10, 22, 17, 0.9);
+  border: 1px solid var(--border-organic);
+  border-radius: 8px;
+}
+.tree-canvas .react-flow__edge-path {
+  stroke: var(--border-organic-strong);
+  stroke-width: 2;
+}
+.tree-canvas .react-flow__handle {
+  width: 9px;
+  height: 9px;
+  background: var(--leaf);
+  border: 1px solid var(--space-void);
+}
+
+/* Person nodes */
+.tree-node {
+  width: 172px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soil);
+  border: 1px solid var(--border-organic-strong);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  text-align: center;
+  position: relative;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.tree-node:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+.tree-node-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  margin: 0 auto 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soil-lighter);
+  border: 2px solid var(--border-organic-strong);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text);
+}
+.tree-node-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tree-node-trunk .tree-node-avatar {
+  border-color: var(--sun);
+}
+.tree-node-claimed .tree-node-avatar {
+  border-color: var(--leaf);
+}
+.tree-node-role {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+.tree-node-name {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.tree-node-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.tree-node-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 8px;
+}
+.tree-node-btn {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-organic-strong);
+  background: var(--soil-light);
+  color: var(--text);
+  cursor: pointer;
+}
+.tree-node-btn:hover {
+  background: var(--soil-lighter);
+}
+.tree-node-btn-danger {
+  color: var(--danger-text);
+}
+.tree-node-btn-fb {
+  background: #1877f2;
+  color: #fff;
+  border-color: #1877f2;
+}
+.tree-node-btn-fb:hover {
+  background: #166fe0;
+}
+.btn-fb {
+  background: #1877f2;
+  color: #fff;
+  border-color: #1877f2;
+}
+.btn-fb:hover:not(:disabled) {
+  background: #166fe0;
+}
+/* Trunk = Matriarch: warm bark + sun glow */
+.tree-node-trunk {
+  border-color: var(--sun);
+  background: linear-gradient(180deg, #2a2010, var(--soil));
+  box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.35), 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+/* Roots = deceased elders: cooler, deeper, "underground" */
+.tree-node-root {
+  background: linear-gradient(180deg, #101d1a, #0a1512);
+  border-color: rgba(158, 213, 175, 0.24);
+  opacity: 0.92;
+}
+/* Canonical ancestor (lineage root of a root-FID tree): golden crown treatment */
+.tree-node-ancestral-root {
+  background: linear-gradient(180deg, #1c1600, #0f0e00);
+  border-color: rgba(255, 200, 50, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 200, 50, 0.4), 0 0 20px rgba(255, 200, 50, 0.18),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+}
+/* Branch = living relatives */
+.tree-node-branch {
+  background: linear-gradient(180deg, var(--soil-light), var(--soil));
+}
+/* Unclaimed = invited but not yet joined: dashed, awaiting */
+.tree-node-unclaimed {
+  border-style: dashed;
+}
+.tree-node-claimed {
+  border-left: 3px solid var(--leaf);
+}
+/* Shared node badge — appears top-right on blended-family cross-tree persons */
+.tree-node-shared-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  font-size: 14px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+  z-index: 1;
+}
+/* The trunk (Matriarch) gently pulses — the "signal" radiating from the root. */
+.tree-node-trunk {
+  animation: trunk-pulse 2.8s ease-in-out infinite;
+}
+@keyframes trunk-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.35), 0 8px 22px rgba(0, 0, 0, 0.45); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.55), 0 0 22px rgba(255, 183, 3, 0.4), 0 8px 22px rgba(0, 0, 0, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree-node-trunk { animation: none; }
+}
+
+/* ---- Signal Strength ---- */
+.signal-card {
+  border: 1px solid var(--border-organic-strong);
+}
+.signal-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.signal-orb {
+  --sig: var(--leaf);
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--space-void);
+  background: radial-gradient(circle at 35% 30%, #fff6, transparent 60%), var(--sig);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sig) 30%, transparent);
+  animation: signal-pulse 2.4s ease-in-out infinite;
+}
+@keyframes signal-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sig) 25%, transparent), 0 0 10px color-mix(in srgb, var(--sig) 30%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--sig) 12%, transparent), 0 0 26px color-mix(in srgb, var(--sig) 70%, transparent); }
+}
+.signal-radiant { animation-duration: 1.6s; }
+.signal-strong { animation-duration: 2s; }
+.signal-faint { animation-duration: 3.6s; }
+@media (prefers-reduced-motion: reduce) {
+  .signal-orb { animation: none; }
+}
+.signal-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sig-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sig-bar-label {
+  width: 130px;
+  font-size: 13px;
+  color: var(--text-muted);
+  flex: none;
+}
+.sig-bar-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 5px;
+  background: var(--soil-lighter);
+  overflow: hidden;
+}
+.sig-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.5s ease;
+}
+.sig-bar-val {
+  width: 28px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex: none;
+}
+
+/* ---- Prestige / RP leaderboard ---- */
+.prestige-card {
+  border: 1px solid var(--sun);
+  box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.25), 0 8px 26px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(180deg, rgba(42, 32, 16, 0.5), var(--soil));
+}
+.prestige-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.prestige-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.prestige-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soil-light);
+  border: 1px solid var(--border-organic);
+}
+.prestige-top {
+  border-color: var(--sun-dark);
+  background: linear-gradient(180deg, rgba(255, 183, 3, 0.12), var(--soil-light));
+}
+.prestige-rank {
+  font-size: 20px;
+  min-width: 34px;
+  text-align: center;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.prestige-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.prestige-sub {
+  font-size: 12px;
+}
+.prestige-rp {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--sun-bright);
+  white-space: nowrap;
+}
+.prestige-rp small {
+  font-size: 11px;
+  color: var(--sun);
+  font-weight: 700;
+}
+
+/* ---- Tree of Life (radial view) ---- */
+.tol-wrap {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  height: calc(100vh - 150px);
+  min-height: 560px;
+  border: none;
+  border-top: 1px solid var(--border-organic);
+  border-bottom: 1px solid var(--border-organic);
+  border-radius: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 42%, rgba(47, 158, 99, 0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 70% 40% at 50% 100%, rgba(138, 90, 43, 0.16) 0%, transparent 70%),
+    var(--space-void);
+}
+.tol-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.tol-svg:active {
+  cursor: grabbing;
+}
+.tol-trunk-aura {
+  fill: rgba(255, 183, 3, 0.12);
+  animation: tol-aura 3s ease-in-out infinite;
+}
+@keyframes tol-aura {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+.tol-branch {
+  filter: drop-shadow(0 0 2px rgba(74, 222, 128, 0.35));
+}
+.tol-node-leaf,
+.tol-node-branch {
+  stroke: rgba(187, 247, 208, 0.6);
+  stroke-width: 1;
+}
+.tol-node-trunk {
+  stroke: var(--sun-bright);
+  stroke-width: 2;
+}
+.tol-node-root {
+  stroke: rgba(138, 90, 43, 0.7);
+  stroke-width: 1;
+}
+.tol-node { cursor: pointer; }
+.tol-label {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: rgba(5, 10, 8, 0.85);
+  stroke-width: 3px;
+  pointer-events: none;
+}
+.tol-label-trunk {
+  fill: var(--sun-bright);
+  font-size: 17px;
+  font-weight: 800;
+}
+.tol-label-tag {
+  fill: var(--sun);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: rgba(5, 10, 8, 0.85);
+  stroke-width: 2.5px;
+  pointer-events: none;
+}
+.tol-legend {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: rgba(10, 22, 17, 0.72);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--border-organic);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.tol-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tol-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.tol-dot-trunk { background: var(--sun); }
+.tol-dot-leaf { background: var(--leaf); }
+.tol-dot-root { background: #6b4522; }
+.tol-controls {
+  position: absolute;
+  bottom: 44px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tol-controls button {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-organic);
+  background: rgba(10, 22, 17, 0.9);
+  color: var(--text);
+  cursor: pointer;
+}
+.tol-controls button:hover {
+  background: var(--soil-light);
+}
+.tol-hint {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+  pointer-events: none;
+}
+.tol-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border-organic-strong);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.tol-view-toggle button {
+  padding: 7px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.tol-view-toggle button.active {
+  background: var(--soil-light);
+  color: var(--text);
+}
+
+/* ---- Famous Trees gallery ---- */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.gallery-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soil);
+  border: 1px solid var(--border-organic);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+}
+.gallery-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.gallery-card-active {
+  border-color: var(--sun);
+  box-shadow: 0 0 0 1px var(--sun);
+}
+.gallery-card-icon {
+  font-size: 26px;
+  flex: none;
+}
+.gallery-card-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gallery-card-title {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.gallery-card-cat {
+  font-size: 11px;
+  color: var(--water);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.gallery-card-count {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ---- Doc pages (Manifesto / Privacy) ---- */
+.doc-page {
+  max-width: 780px;
+  margin: 0 auto;
+  line-height: 1.65;
+}
+.doc-hero {
+  text-align: center;
+  padding: 24px 0 8px;
+}
+.doc-hero h1 {
+  margin: 8px 0 6px;
+}
+.doc-lede {
+  font-size: 18px;
+  color: var(--text-muted);
+  font-style: italic;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.doc-page section {
+  margin: 26px 0;
+  padding: 20px 22px;
+  background: var(--soil);
+  border: 1px solid var(--border-organic);
+  border-radius: 12px;
+}
+.doc-page section h2 {
+  margin-top: 0;
+  color: var(--sun-bright);
+}
+.doc-list {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+.doc-list li {
+  margin-bottom: 8px;
+}
+.doc-table-wrap {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 560px;
+}
+.doc-table th,
+.doc-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--border-organic);
+  vertical-align: top;
+  font-size: 14px;
+}
+.doc-table th {
+  background: var(--soil-light);
+  color: var(--sun-bright);
+}
+.doc-signoff {
+  text-align: center;
+  color: var(--text-muted);
+  font-style: italic;
+  margin: 28px 0 8px;
+}
+
+.hero-tagline {
+  font-style: italic;
+  color: var(--sun-bright);
+  font-size: 17px;
+  margin: 0 0 10px;
+}
+
+/* ---- Landing hero HUD (Signal meter + telemetry) ---- */
+.hero-hud {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  pointer-events: none;
+}
+.hero-hud-left {
+  left: 28px;
+}
+.hero-hud-right {
+  right: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.hud-panel {
+  background: rgba(8, 20, 30, 0.5);
+  border: 1px solid rgba(120, 200, 255, 0.35);
+  border-radius: 10px;
+  padding: 12px 14px;
+  backdrop-filter: blur(4px);
+  box-shadow: inset 0 0 24px rgba(60, 140, 220, 0.12), 0 0 20px rgba(0, 0, 0, 0.3);
+}
+.hud-title {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #bfe6ff;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+.signal-meter {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+}
+.signal-meter span {
+  width: 58px;
+  height: 9px;
+  border-radius: 2px;
+  background: rgba(190, 230, 255, 0.09);
+}
+.signal-meter span.on {
+  background: linear-gradient(90deg, #2f9e63, #4ade80);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.55);
+  animation: signal-flicker 2.4s ease-in-out infinite;
+}
+@keyframes signal-flicker {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+.hud-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 58px;
+}
+.hud-bars span {
+  width: 8px;
+  background: linear-gradient(180deg, #4ade80, #2f9e63);
+  border-radius: 2px 2px 0 0;
+  animation: hud-bar 3s ease-in-out infinite;
+}
+@keyframes hud-bar {
+  0%, 100% { transform: scaleY(0.85); }
+  50% { transform: scaleY(1); }
+}
+.hud-bars span {
+  transform-origin: bottom;
+}
+.hud-ring {
+  position: relative;
+  width: 78px;
+  height: 78px;
+}
+.hud-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.hud-ring-track {
+  fill: none;
+  stroke: rgba(190, 230, 255, 0.14);
+  stroke-width: 7;
+}
+.hud-ring-fill {
+  fill: none;
+  stroke: #4ade80;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 201;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 5px rgba(74, 222, 128, 0.6));
+}
+.hud-ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--leaf);
+  font-size: 18px;
+}
+@media (max-width: 1040px) {
+  .hero-hud {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-meter span.on,
+  .hud-bars span {
+    animation: none;
+  }
+}
+
+/* ---- Landing: "What is WI-FAM" informative section ---- */
+.landing-info {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 16px 40px;
+  text-align: center;
+}
+.landing-info > h2 {
+  font-size: 30px;
+  margin-bottom: 6px;
+}
+.landing-info-lede {
+  color: var(--text-muted);
+  max-width: 620px;
+  margin: 0 auto 28px;
+  font-size: 17px;
+}
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  text-align: left;
+}
+.feature-card {
+  padding: 20px 20px 18px;
+  border-radius: 14px;
+  background: var(--soil);
+  border: 1px solid var(--border-organic);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.feature-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--leaf-dark);
+  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25), 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+.feature-icon {
+  font-size: 30px;
+  margin-bottom: 8px;
+}
+.feature-card h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.feature-card p {
+  color: var(--text-muted);
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.feature-link {
+  color: var(--water);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.feature-link:hover {
+  text-decoration: underline;
+}
+.landing-cta {
+  margin-top: 32px;
+}
+.landing-cta .btn-primary {
+  font-size: 16px;
+  padding: 12px 26px;
+  box-shadow: 0 0 28px rgba(255, 183, 3, 0.35);
+}
+
+/* ---- Footer ---- */
+.app-footer {
+  margin-top: auto;
+  padding: 28px 24px 36px;
+  text-align: center;
+  border-top: 1px solid var(--border-organic);
+  background: rgba(10, 22, 17, 0.5);
+}
+.footer-tagline {
+  font-style: italic;
+  color: var(--text);
+  margin: 0 0 10px;
+}
+.footer-links {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.footer-links a {
+  color: var(--water);
+  text-decoration: none;
+}
+.footer-links a:hover {
+  text-decoration: underline;
+}
+.footer-fine {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* Responsive: stack the metric table into labeled rows on narrow screens */
+@media (max-width: 560px) {
+  .doc-table,
+  .doc-table thead,
+  .doc-table tbody,
+  .doc-table th,
+  .doc-table td,
+  .doc-table tr {
+    display: block;
+  }
+  .doc-table {
+    min-width: 0;
+  }
+  .doc-table thead {
+    display: none;
+  }
+  .doc-table td {
+    border: none;
+    border-bottom: 1px solid var(--border-organic);
+    padding-left: 0;
+  }
+  .doc-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 2px;
   }
 }

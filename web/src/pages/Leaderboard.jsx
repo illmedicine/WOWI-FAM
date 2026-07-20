@@ -10,9 +10,22 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { useAuth } from '../contexts/AuthContext';
+import { refreshLeaderboardNow } from '../lib/api';
 import { FAMOUS_FAMILIES } from '../data/famousFamilies';
 import { occupationIcon, occupationPlural } from '../data/occupationCategories';
 import { credentialIcon, credentialPlural } from '../data/credentialCategories';
+
+// Flavour tiers for a family's Prestige (RP) — purely cosmetic labels.
+const PRESTIGE_TIERS = [
+  { min: 2500, label: 'Legendary', icon: '✨' },
+  { min: 1200, label: 'Flourishing', icon: '🌲' },
+  { min: 600, label: 'Rooted', icon: '🌳' },
+  { min: 200, label: 'Sapling', icon: '🌿' },
+  { min: 0, label: 'Seedling', icon: '🌱' },
+];
+const prestigeTier = (rp) => PRESTIGE_TIERS.find((t) => rp >= t.min) ?? PRESTIGE_TIERS[4];
+const MEDALS = ['🥇', '🥈', '🥉'];
 
 // A quick-pick shortcut into the Census seed data — the top 10 most common
 // U.S. surnames (2010 Census rank), so the 300 seeded records are one click
@@ -52,6 +65,8 @@ export default function Leaderboard() {
   return (
     <div>
       <h1>Global Family Leaderboard</h1>
+
+      <PrestigeBoard entries={data?.topByPrestige} updatedAt={data?.updatedAt} />
 
       <FamilyExplorer />
 
@@ -152,6 +167,82 @@ export default function Leaderboard() {
             </div>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+function PrestigeBoard({ entries, updatedAt }) {
+  const { user } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  async function refresh() {
+    setRefreshing(true);
+    setMsg('');
+    try {
+      await refreshLeaderboardNow();
+      setMsg('Rankings recomputed.');
+    } catch (err) {
+      setMsg(err.message);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  return (
+    <div className="card prestige-card">
+      <div className="prestige-head">
+        <div>
+          <h2 style={{ margin: 0 }}>🏆 Family Prestige — RP Rankings</h2>
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            Prestige (RP) rewards families for building a deep, verified, well-connected tree.{' '}
+            <strong>Verified members</strong> — relatives who signed in with Google and claimed
+            their spot — are worth the most RP, and lift your family Signal. Add your family and get
+            everyone verified to climb.
+          </p>
+        </div>
+        {user && (
+          <button className="btn btn-ghost" onClick={refresh} disabled={refreshing}>
+            {refreshing ? 'Refreshing…' : '↻ Refresh'}
+          </button>
+        )}
+      </div>
+      {msg && <p className="muted" style={{ fontSize: 12 }}>{msg}</p>}
+      {updatedAt?.toDate && (
+        <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+          Live rankings · last recomputed {updatedAt.toDate().toLocaleString()}
+        </p>
+      )}
+
+      {!entries || entries.length === 0 ? (
+        <p className="muted">
+          No families ranked yet.{' '}
+          {user
+            ? 'Hit Refresh once your tree has members and verified relatives.'
+            : 'Sign in and build your tree to appear here.'}
+        </p>
+      ) : (
+        <ol className="prestige-list">
+          {entries.map((e, i) => {
+            const tier = prestigeTier(e.rp);
+            return (
+              <li key={e.familyId} className={`prestige-row ${i < 3 ? 'prestige-top' : ''}`}>
+                <span className="prestige-rank">{MEDALS[i] ?? `#${i + 1}`}</span>
+                <span className="prestige-name">
+                  <strong>{e.name}</strong>
+                  <span className="muted prestige-sub">
+                    {tier.icon} {tier.label} · {e.memberCount} member{e.memberCount === 1 ? '' : 's'} ·{' '}
+                    {e.verified} verified · {e.depth} generation{e.depth === 1 ? '' : 's'}
+                  </span>
+                </span>
+                <span className="prestige-rp">
+                  {e.rp.toLocaleString()} <small>RP</small>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </div>
   );

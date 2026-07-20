@@ -59,7 +59,7 @@ export default function FamilyBoard() {
 
   useEffect(() => {
     const q = query(collection(db, 'users'), where('familyId', '==', familyId));
-    return onSnapshot(q, (snap) => setMembers(snap.docs.map((d) => d.data())));
+    return onSnapshot(q, (snap) => setMembers(snap.docs.map((d) => ({ uid: d.id, ...d.data() }))));
   }, [familyId]);
 
   async function submitPost(e) {
@@ -89,6 +89,7 @@ export default function FamilyBoard() {
   return (
     <div>
       <FamilyInviteCard family={family} />
+      <FamilyRosterCard family={family} members={members} />
       <FamilyFootprintCard familyId={familyId} profile={profile} family={family} members={members} />
       <FamilyMakeupCard familyId={familyId} profile={profile} user={user} members={members} />
       <FamilyCredentialsCard profile={profile} user={user} members={members} />
@@ -132,6 +133,61 @@ export default function FamilyBoard() {
       {posts.map((post) => (
         <PostCard key={post.id} post={post} familyId={familyId} />
       ))}
+    </div>
+  );
+}
+
+// Plain roster of everyone in the family, by name — so a member who just joined
+// shows up immediately even before they've set an occupation, location, or
+// credential (which are the only ways members surfaced before this existed).
+function FamilyRosterCard({ family, members }) {
+  const sorted = [...members].sort((a, b) => {
+    const aMat = a.role === 'matriarch';
+    const bMat = b.role === 'matriarch';
+    if (aMat !== bMat) return aMat ? -1 : 1; // Matriarch first
+    return (a.displayName ?? '').localeCompare(b.displayName ?? '');
+  });
+
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>
+        Family Members{members.length ? ` (${members.length})` : ''}
+      </h3>
+      {members.length === 0 ? (
+        <p className="muted">Loading members…</p>
+      ) : (
+        <ul className="leaderboard-list">
+          {sorted.map((m) => (
+            <li key={m.uid ?? m.displayName}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {m.photoURL ? (
+                  <img className="avatar-sm" src={m.photoURL} alt="" />
+                ) : (
+                  <span
+                    className="avatar-sm"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'var(--soil, #3a5)',
+                      color: '#fff',
+                      fontWeight: 700,
+                      fontSize: 13,
+                    }}
+                  >
+                    {(m.displayName ?? '?').charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span>
+                  {m.displayName ?? 'Member'}
+                  {m.occupation ? ` · ${occupationLabel(m.occupation)}` : ''}
+                </span>
+              </span>
+              {m.role === 'matriarch' && <span className="post-badge">Matriarch</span>}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
